@@ -1,0 +1,13 @@
+# Secrets — never commit these
+backend/.env
+backend/serviceAccountKey.json
+
+# Python
+backend/venv/
+backend/__pycache__/
+**/__pycache__/
+*.pyc
+
+# Editor/OS
+.DS_Store
+*.code-workspace

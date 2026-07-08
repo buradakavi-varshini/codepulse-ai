@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard – CodePulse AI</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    * { font-family: 'Inter', sans-serif; }
+    body { background: #020817; }
+    .gradient-text {
+      background: linear-gradient(90deg, #60a5fa, #a78bfa, #f472b6);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .glow-btn {
+      background: linear-gradient(90deg, #6366f1, #8b5cf6);
+      transition: all 0.3s; box-shadow: 0 0 20px rgba(99,102,241,0.4);
+    }
+    .glow-btn:hover { transform: translateY(-2px); box-shadow: 0 0 40px rgba(99,102,241,0.7); }
+    .glow-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow:none; }
+    .tab-btn { transition: all 0.2s; border-bottom: 2px solid transparent; }
+    .tab-btn.active { border-bottom-color: #8b5cf6; color: white; }
+    .code-area {
+      font-family: 'Fira Code', monospace;
+      background: #0d1117;
+      border: 1px solid rgba(255,255,255,0.08);
+      resize: vertical;
+    }
+    .code-area:focus { outline: none; border-color: rgba(99,102,241,0.5); }
+    .result-card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 1rem; padding: 1.5rem; margin-bottom: 1rem;
+    }
+    .mesh-bg {
+      position: fixed; inset: 0; z-index: 0;
+      background:
+        radial-gradient(ellipse at 20% 30%, rgba(120,40,200,0.25) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 70%, rgba(0,100,255,0.2) 0%, transparent 50%);
+      animation: meshShift 8s ease-in-out infinite alternate;
+    }
+    @keyframes meshShift {
+      0%   { opacity: 0.7; transform: scale(1); }
+      100% { opacity: 1;   transform: scale(1.05); }
+    }
+
+    /* ── Ambient particle field (same as login/landing pages) ── */
+    #particleField {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    }
+    .particle {
+      position: absolute;
+      width: 3px; height: 3px;
+      border-radius: 50%;
+      background: rgba(167, 139, 250, 0.5);
+      animation: floatUp linear infinite;
+    }
+    @keyframes floatUp {
+      0%   { transform: translateY(0) translateX(0); opacity: 0; }
+      10%  { opacity: 0.6; }
+      90%  { opacity: 0.3; }
+      100% { transform: translateY(-100vh) translateX(20px); opacity: 0; }
+    }
+    @keyframes floatUpFade {
+      0%   { transform: translateY(0) translateX(0); opacity: 0; }
+      10%  { opacity: 1; }
+      90%  { opacity: 1; }
+      100% { transform: translateY(-100vh) translateX(var(--drift, 20px)); opacity: 0; }
+    }
+    .code-symbol {
+      position: absolute;
+      font-family: 'Courier New', monospace;
+      font-weight: 700;
+      animation: floatUpFade linear infinite;
+      user-select: none;
+      will-change: transform, opacity;
+    }
+    @keyframes cursorDrift {
+      0%   { transform: translate(-50%, -50%) scale(0.8); opacity: 0; }
+      15%  { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      100% { transform: translate(calc(-50% + var(--cx, 0px)), calc(-50% + var(--cy, -30px))) scale(0.9); opacity: 0; }
+    }
+    .code-symbol.cursor-symbol {
+      position: fixed;
+      animation: cursorDrift 0.9s ease-out forwards;
+    }
+    .severity-low    { color: #34d399; }
+    .severity-medium { color: #fbbf24; }
+    .severity-high   { color: #f87171; }
+    .severity-critical { color: #ef4444; font-weight: bold; }
+
+    .feature-tile {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 1.25rem;
+      padding: 1.75rem;
+      transition: all 0.25s ease;
+      cursor: pointer;
+      text-align: left;
+    }
+    .feature-tile:hover {
+      border-color: rgba(139,92,246,0.45);
+      transform: translateY(-4px);
+      box-shadow: 0 16px 32px rgba(99,102,241,0.15);
+    }
+    .screen { display: none; }
+    .screen.active { display: block; }
+    .back-link { color: #9ca3af; font-size: 0.875rem; transition: color 0.2s; }
+    .back-link:hover { color: white; }
+    .rm-tab-btn {
+      color: #9ca3af;
+      background: transparent;
+      transition: all 0.2s ease;
+    }
+    .rm-tab-btn.active {
+      background: linear-gradient(90deg, #6366f1, #8b5cf6);
+      color: white;
+    }
+    .rm-tab-btn:not(.active):hover { color: white; }
+    .ct-submode-btn {
+      color: #9ca3af;
+      background: transparent;
+      transition: all 0.2s ease;
+    }
+    .ct-submode-btn.active {
+      background: linear-gradient(90deg, #6366f1, #8b5cf6);
+      color: white;
+    }
+    .ct-submode-btn:not(.active):hover { color: white; }
+    .dsa-stage {
+      border-left: 2px solid rgba(139,92,246,0.3);
+      padding-left: 1.25rem;
+      margin-left: 0.5rem;
+      position: relative;
+    }
+    .dsa-stage::before {
+      content: '';
+      position: absolute;
+      left: -5px; top: 4px;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #8b5cf6;
+    }
+    .input-field {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 12px;
+      padding: 10px 16px;
+      color: white;
+      font-size: 14px;
+    }
+    .input-field:focus { outline: none; border-color: #8b5cf6; }
+    .lang-card-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.75rem;
+    }
+    .lang-card {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 14px;
+      padding: 0.85rem 1rem;
+      color: #e5e7eb;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: left;
+    }
+    .lang-card:hover {
+      border-color: rgba(139,92,246,0.4);
+      background: rgba(255,255,255,0.07);
+      transform: translateY(-1px);
+    }
+    .lang-card.active {
+      border-color: #8b5cf6;
+      background: rgba(139,92,246,0.12);
+      box-shadow: 0 0 0 1px rgba(139,92,246,0.3);
+    }
+    .lang-badge {
+      width: 34px; height: 34px;
+      border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      color: white;
+      font-size: 0.75rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .diff-badge { font-size: 0.7rem; padding: 2px 10px; border-radius: 999px; font-weight: 600; }
+    .diff-easy   { background: rgba(52,211,153,0.12); color:#34d399; border:1px solid rgba(52,211,153,0.25); }
+    .diff-medium { background: rgba(251,191,36,0.12); color:#fbbf24; border:1px solid rgba(251,191,36,0.25); }
+    .diff-hard   { background: rgba(248,113,113,0.12); color:#f87171; border:1px solid rgba(248,113,113,0.25); }
+    .badge-card {
+      background: rgba(139,92,246,0.08); border: 1px solid rgba(139,92,246,0.25);
+      border-radius: 1rem; padding: 1rem; text-align:center;
+    }
+    .stat-card {
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 1rem; padding: 1.25rem; text-align:center;
+    }
+  </style>
+</head>
+<body class="text-white min-h-screen">
+  <div class="mesh-bg"></div>
+  <div id="particleField"></div>
+
+  <!-- Navbar -->
+  <nav class="fixed top-0 w-full z-50 bg-gray-950/80 backdrop-blur border-b border-white/5">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+      <button id="logoHome" class="flex items-center gap-2">
+        <span class="text-xl">⚡</span>
+        <span class="text-lg font-bold gradient-text">CodePulse AI</span>
+      </button>
+      <div class="flex items-center gap-4">
+        <span id="userName" class="text-gray-300 text-sm hidden md:block"></span>
+        <button id="logoutBtn" class="text-gray-400 hover:text-white text-sm transition px-3 py-1 border border-white/10 rounded-lg">Logout</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="relative z-10 pt-24 pb-16 px-4 max-w-5xl mx-auto">
+
+    <!-- SCREEN: TOOL PICKER (default) -->
+    <section id="screen-picker" class="screen active">
+      <div class="text-center mb-10">
+        <h1 class="text-3xl font-extrabold mb-1">Welcome back, <span id="pickerUserName" class="gradient-text">Coder</span></h1>
+        <p class="text-gray-400 text-sm">Choose a tool to get started</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-5" id="tileGrid">
+        <button class="feature-tile" data-tool="review">
+          <div class="text-3xl mb-3">🔍</div>
+          <h3 class="font-bold mb-1">Code Review</h3>
+          <p class="text-gray-400 text-sm">Quality score, best practices, security checks & bug detection</p>
+        </button>
+        <button class="feature-tile" data-tool="explain">
+          <div class="text-3xl mb-3">🧠</div>
+          <h3 class="font-bold mb-1">Code Explainer</h3>
+          <p class="text-gray-400 text-sm">Line-by-line, beginner to interview level</p>
+        </button>
+        <button class="feature-tile" data-tool="complexity">
+          <div class="text-3xl mb-3">⏱️</div>
+          <h3 class="font-bold mb-1">Complexity Analyzer</h3>
+          <p class="text-gray-400 text-sm">Time & space complexity with explanation</p>
+        </button>
+        <button class="feature-tile" data-tool="convert">
+          <div class="text-3xl mb-3">🔄</div>
+          <h3 class="font-bold mb-1">Code Converter</h3>
+          <p class="text-gray-400 text-sm">C, Python, Java, C++, JavaScript</p>
+        </button>
+        <button class="feature-tile" data-tool="roadmap">
+          <div class="text-3xl mb-3">🗺️</div>
+          <h3 class="font-bold mb-1">DSA Roadmap</h3>
+          <p class="text-gray-400 text-sm">6-phase journey from basics to interview patterns</p>
+        </button>
+        <button class="feature-tile" data-tool="progress">
+          <div class="text-3xl mb-3">📊</div>
+          <h3 class="font-bold mb-1">Progress Tracking</h3>
+          <p class="text-gray-400 text-sm">Streaks, history, badges, analytics</p>
+        </button>
+      </div>
+    </section>
+
+    <!-- SCREEN: REVIEW / BUGS / EXPLAIN -->
+    <section id="screen-codetool" class="screen">
+      <button class="back-link mb-6" data-back>← Back to tools</button>
+      <div class="text-center mb-8">
+        <h1 id="codetoolTitle" class="text-3xl font-extrabold mb-1"></h1>
+        <p id="codetoolSubtitle" class="text-gray-400 text-sm"></p>
+      </div>
+
+      <div class="bg-gray-900/80 border border-white/10 rounded-2xl p-6 mb-6 backdrop-blur">
+        <div class="flex flex-wrap items-center gap-4 mb-4">
+          <div class="flex items-center gap-2">
+            <label class="text-gray-400 text-sm">Language:</label>
+            <select id="ct-language" class="bg-gray-800 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+              <option value="python">Python</option>
+              
+              <option value="java">Java</option>
+              <option value="cpp">C++</option>
+              <option value="c">C</option>
+              
+            </select>
+          </div>
+          <div id="ct-reviewModeSelector" class="hidden flex items-center gap-2">
+            <label class="text-gray-400 text-sm">Check for:</label>
+            <div class="inline-flex bg-white/5 border border-white/10 rounded-lg p-1 gap-1">
+              <button id="ct-modeReview" class="ct-submode-btn px-3 py-1.5 rounded-md text-sm font-semibold">🔍 Review</button>
+              <button id="ct-modeBugs"   class="ct-submode-btn px-3 py-1.5 rounded-md text-sm font-semibold">🐛 Bugs</button>
+            </div>
+          </div>
+          <div id="ct-modeSelector" class="hidden flex items-center gap-2">
+            <label class="text-gray-400 text-sm">Mode:</label>
+            <select id="ct-explainMode" class="bg-gray-800 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+              <option value="beginner">Beginner</option>
+              <option value="intermediate">Intermediate</option>
+              <option value="interview">Interview</option>
+            </select>
+          </div>
+        </div>
+        <textarea id="ct-codeInput" class="code-area w-full h-56 rounded-xl p-4 text-sm text-green-400 placeholder-gray-600" placeholder="# Paste your code here..."></textarea>
+        <div class="flex justify-end mt-4">
+          <button id="ct-analyzeBtn" class="glow-btn px-8 py-3 rounded-xl font-bold">⚡ Analyze Code</button>
+        </div>
+      </div>
+
+      <div id="ct-loading" class="hidden text-center py-12">
+        <div class="text-5xl mb-4 inline-block animate-spin">⚙️</div>
+        <p class="text-gray-400">Gemini AI is working on it...</p>
+      </div>
+      <div id="ct-results" class="hidden"></div>
+    </section>
+
+    <!-- SCREEN: COMPLEXITY ANALYZER -->
+    <section id="screen-complexity" class="screen">
+      <button class="back-link mb-6" data-back>← Back to tools</button>
+      <div class="text-center mb-8">
+        <h1 class="text-3xl font-extrabold mb-1">⏱️ Complexity <span class="gradient-text">Analyzer</span></h1>
+        <p class="text-gray-400 text-sm">Time & space complexity, explained</p>
+      </div>
+      <div class="bg-gray-900/80 border border-white/10 rounded-2xl p-6 mb-6 backdrop-blur">
+        <div class="flex items-center gap-2 mb-4">
+          <label class="text-gray-400 text-sm">Language:</label>
+          <select id="cx-language" class="bg-gray-800 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+            <option value="python">Python</option>
+            <option value="java">Java</option><option value="cpp">C++</option><option value="c">C</option>
+          </select>
+        </div>
+        <textarea id="cx-codeInput" class="code-area w-full h-56 rounded-xl p-4 text-sm text-green-400 placeholder-gray-600" placeholder="# Paste your code here..."></textarea>
+        <div class="flex justify-end mt-4">
+          <button id="cx-analyzeBtn" class="glow-btn px-8 py-3 rounded-xl font-bold">⚡ Analyze Complexity</button>
+        </div>
+      </div>
+      <div id="cx-loading" class="hidden text-center py-12">
+        <div class="text-5xl mb-4 inline-block animate-spin">⚙️</div>
+        <p class="text-gray-400">Gemini AI is analyzing complexity...</p>
+      </div>
+      <div id="cx-results" class="hidden"></div>
+    </section>
+
+    <!-- SCREEN: CODE CONVERTER -->
+    <section id="screen-convert" class="screen">
+      <button class="back-link mb-6" data-back>← Back to tools</button>
+      <div class="text-center mb-8">
+        <h1 class="text-3xl font-extrabold mb-1">🔄 Code <span class="gradient-text">Converter</span></h1>
+        <p class="text-gray-400 text-sm">C ↔ Python ↔ Java ↔ C++ </p>
+      </div>
+      <div class="bg-gray-900/80 border border-white/10 rounded-2xl p-6 mb-6 backdrop-blur">
+        <div class="flex flex-wrap items-center gap-4 mb-4">
+          <div class="flex items-center gap-2">
+            <label class="text-gray-400 text-sm">From:</label>
+            <select id="cv-source" class="bg-gray-800 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+              <option value="python">Python</option><option value="java">Java</option>
+              <option value="c++">C++</option><option value="c">C</option>
+            </select>
+          </div>
+          <span class="text-gray-500">→</span>
+          <div class="flex items-center gap-2">
+            <label class="text-gray-400 text-sm">To:</label>
+            <select id="cv-target" class="bg-gray-800 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+              <option value="java">Java</option><option value="python">Python</option>
+              <option value="c++">C++</option><option value="c">C</option>
+            </select>
+          </div>
+        </div>
+        <textarea id="cv-codeInput" class="code-area w-full h-56 rounded-xl p-4 text-sm text-green-400 placeholder-gray-600" placeholder="# Paste your code here..."></textarea>
+        <div class="flex justify-end mt-4">
+          <button id="cv-convertBtn" class="glow-btn px-8 py-3 rounded-xl font-bold">⚡ Convert Code</button>
+        </div>
+      </div>
+      <div id="cv-loading" class="hidden text-center py-12">
+        <div class="text-5xl mb-4 inline-block animate-spin">⚙️</div>
+        <p class="text-gray-400">Gemini AI is converting your code...</p>
+      </div>
+      <div id="cv-results" class="hidden"></div>
+    </section>
+
+    <!-- SCREEN: DSA ROADMAP -->
+    <section id="screen-roadmap" class="screen">
+      <button class="back-link mb-6" data-back>← Back to tools</button>
+      <div class="text-center mb-6">
+        <h1 class="text-3xl font-extrabold mb-1">🚀 DSA <span class="gradient-text">Journey</span></h1>
+        <p class="text-gray-400 text-sm" id="rm-modeSubtitle">Start from basics · Master patterns · Crack coding interviews</p>
+      </div>
+
+      <!-- Mode toggle -->
+      <div class="flex justify-center mb-8">
+        <div class="inline-flex bg-white/5 border border-white/10 rounded-xl p-1 gap-1">
+          <button id="rm-tabDsa" class="rm-tab-btn px-5 py-2 rounded-lg text-sm font-semibold">📚 DSA Roadmap</button>
+          <button id="rm-tabAi" class="rm-tab-btn px-5 py-2 rounded-lg text-sm font-semibold">✨ AI Personalized</button>
+        </div>
+      </div>
+
+      <!-- MODE 1: Static DSA Roadmap -->
+      <div id="rm-dsaMode">
+        <!-- Gate: nothing below shows until a language is picked -->
+        <div id="rm-langGate" class="text-center py-10">
+          <div class="text-5xl mb-4">🚀</div>
+          <h3 class="font-bold text-lg mb-2">Pick your language to begin</h3>
+          <p class="text-gray-400 text-sm mb-6">Every phase of the roadmap — fundamentals through interview patterns — will be tailored to your choice.</p>
+          <div id="rm-langCards" class="lang-card-grid max-w-md mx-auto">
+            <button class="lang-card" data-lang="python"><span class="lang-badge" style="background:linear-gradient(135deg,#3776AB,#FFD43B)">Py</span><span>Python</span></button>
+            <button class="lang-card" data-lang="java"><span class="lang-badge" style="background:linear-gradient(135deg,#E76F00,#5382A1)">Jv</span><span>Java</span></button>
+            <button class="lang-card" data-lang="cpp"><span class="lang-badge" style="background:linear-gradient(135deg,#00599C,#004482)">C++</span><span>C++</span></button>
+            <button class="lang-card" data-lang="c"><span class="lang-badge" style="background:linear-gradient(135deg,#555,#A8B9CC)">C</span><span>C</span></button>
+          </div>
+        </div>
+
+        <!-- Shown only after a language is picked -->
+        <div id="rm-dsaContent" class="hidden">
+          <div class="text-center mb-6">
+            <label class="text-gray-400 text-xs block mb-3">Language</label>
+            <div id="rm-langCardsActive" class="lang-card-grid max-w-md mx-auto">
+              <button class="lang-card" data-lang="python"><span class="lang-badge" style="background:linear-gradient(135deg,#3776AB,#FFD43B)">Py</span><span>Python</span></button>
+              <button class="lang-card" data-lang="java"><span class="lang-badge" style="background:linear-gradient(135deg,#E76F00,#5382A1)">Jv</span><span>Java</span></button>
+              <button class="lang-card" data-lang="cpp"><span class="lang-badge" style="background:linear-gradient(135deg,#00599C,#004482)">C++</span><span>C++</span></button>
+              <button class="lang-card" data-lang="c"><span class="lang-badge" style="background:linear-gradient(135deg,#555,#A8B9CC)">C</span><span>C</span></button>
+            </div>
+          </div>
+          <div id="rm-dsaResults"></div>
+        </div>
+      </div>
+
+      <!-- MODE 2: AI Personalized Roadmap (existing flow, unchanged) -->
+      <div id="rm-aiMode" class="hidden">
+        <div class="text-center mb-6">
+          <button id="rm-generateBtn" class="glow-btn px-8 py-3 rounded-xl font-bold">⚡ Generate My Roadmap</button>
+        </div>
+        <div id="rm-loading" class="hidden text-center py-12">
+          <div class="text-5xl mb-4 inline-block animate-spin">⚙️</div>
+          <p class="text-gray-400">Gemini AI is building your roadmap...</p>
+        </div>
+        <div id="rm-results" class="hidden"></div>
+      </div>
+    </section>
+
+    <!-- SCREEN: PROGRESS TRACKING -->
+    <section id="screen-progress" class="screen">
+      <button class="back-link mb-6" data-back>← Back to tools</button>
+      <div class="text-center mb-8">
+        <h1 class="text-3xl font-extrabold mb-1">📊 Progress <span class="gradient-text">Tracking</span></h1>
+        <p class="text-gray-400 text-sm">Your coding journey so far</p>
+      </div>
+      <div id="pg-loading" class="text-center py-12">
+        <div class="text-5xl mb-4 inline-block animate-spin">⚙️</div>
+        <p class="text-gray-400">Loading your progress...</p>
+      </div>
+      <div id="pg-results" class="hidden"></div>
+    </section>
+
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDLXktJRLog_LI7f_G_enoSECC4E2-oDzQ",
+      authDomain: "codeplus-ai-1120.firebaseapp.com",
+      projectId: "codeplus-ai-1120",
+      storageBucket: "codeplus-ai-1120.firebasestorage.app",
+      messagingSenderId: "683404345024",
+      appId: "1:683404345024:web:265b95d7f6833c670cb725",
+      measurementId: "G-KB7J9PF9SQ"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    // Use your Render backend URL here after deployment
+    // For local testing use: http://localhost:8000
+    const API = "http://localhost:8000";
+
+    let currentUser = null;
+
+    onAuthStateChanged(auth, (user) => {
+      if (!user) { window.location.href = 'login.html'; return; }
+      currentUser = user;
+      const name = user.displayName || user.email;
+      document.getElementById('userName').textContent = name;
+      document.getElementById('userName').classList.remove('hidden');
+      document.getElementById('pickerUserName').textContent = name.split(' ')[0].split('@')[0];
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await signOut(auth);
+      window.location.href = 'login.html';
+    });
+    document.getElementById('logoHome').addEventListener('click', () => showScreen('screen-picker'));
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    document.querySelectorAll('[data-back]').forEach(btn => {
+      btn.addEventListener('click', () => showScreen('screen-picker'));
+    });
+
+    async function authHeader() {
+      const token = await currentUser.getIdToken();
+      return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` };
+    }
+
+    function list(arr) {
+      if (!arr || arr.length === 0) return '<p class="text-gray-500 text-sm">None found ✅</p>';
+      return arr.map(i => `<p class="mb-2 text-sm">• ${i}</p>`).join('');
+    }
+    function errorCard(msg) {
+      return `<div class="result-card text-red-400">❌ ${msg}<br/><span class="text-gray-500 text-sm">Make sure the backend server is running!</span></div>`;
+    }
+
+    // ── REVIEW / BUGS / EXPLAIN (shared screen) ──
+    let codetoolTab = 'review';
+    const codetoolMeta = {
+      review:  { title: '🔍 Code Review',   subtitle: 'Quality scoring, best practices, and security checks' },
+      bugs:    { title: '🐛 Bug Detector',   subtitle: 'Find bugs, see why, and get the fix' },
+      explain: { title: '🧠 Code Explainer', subtitle: 'Line-by-line, at your level' },
+    };
+
+    function openCodetool(tab) {
+      codetoolTab = tab;
+      document.getElementById('codetoolTitle').textContent = codetoolMeta[tab].title;
+      document.getElementById('codetoolSubtitle').textContent = codetoolMeta[tab].subtitle;
+      document.getElementById('ct-modeSelector').classList.toggle('hidden', tab !== 'explain');
+      document.getElementById('ct-reviewModeSelector').classList.toggle('hidden', tab !== 'review' && tab !== 'bugs');
+      document.getElementById('ct-modeReview').classList.toggle('active', tab === 'review');
+      document.getElementById('ct-modeBugs').classList.toggle('active', tab === 'bugs');
+      document.getElementById('ct-results').classList.add('hidden');
+      document.getElementById('ct-results').innerHTML = '';
+      showScreen('screen-codetool');
+    }
+
+    // Switch between Review and Bugs sub-modes without leaving the screen
+    // (keeps whatever code is already pasted in the textarea)
+    document.getElementById('ct-modeReview').addEventListener('click', () => openCodetool('review'));
+    document.getElementById('ct-modeBugs').addEventListener('click',   () => openCodetool('bugs'));
+
+    document.getElementById('ct-analyzeBtn').addEventListener('click', async () => {
+      const code = document.getElementById('ct-codeInput').value.trim();
+      const language = document.getElementById('ct-language').value;
+      const mode = document.getElementById('ct-explainMode').value;
+      if (!code) { alert('Please paste some code first!'); return; }
+
+      document.getElementById('ct-loading').classList.remove('hidden');
+      document.getElementById('ct-results').classList.add('hidden');
+      document.getElementById('ct-results').innerHTML = '';
+      document.getElementById('ct-analyzeBtn').disabled = true;
+
+      try {
+        const headers = await authHeader();
+        const endpoint = codetoolTab === 'review' ? '/review' : codetoolTab === 'bugs' ? '/bugs' : '/explain';
+        const body = codetoolTab === 'explain' ? { code, language, mode } : { code, language };
+        const res = await fetch(API + endpoint, { method: 'POST', headers, body: JSON.stringify(body) });
+        const data = await res.json();
+        document.getElementById('ct-loading').classList.add('hidden');
+        document.getElementById('ct-results').classList.remove('hidden');
+        if (!res.ok) { document.getElementById('ct-results').innerHTML = errorCard(data.detail || 'Something went wrong.'); }
+        else { document.getElementById('ct-results').innerHTML = renderCodetoolResults(codetoolTab, data); }
+      } catch (err) {
+        document.getElementById('ct-loading').classList.add('hidden');
+        document.getElementById('ct-results').classList.remove('hidden');
+        document.getElementById('ct-results').innerHTML = errorCard(err.message);
+      }
+      document.getElementById('ct-analyzeBtn').disabled = false;
+    });
+
+    function renderCodetoolResults(tab, data) {
+      if (tab === 'review') {
+        const score = data.score || 0;
+        const color = score >= 80 ? '#34d399' : score >= 60 ? '#fbbf24' : '#f87171';
+        return `
+          <div class="result-card flex items-center gap-6">
+            <div style="width:90px;height:90px;border-radius:50%;background:conic-gradient(${color} ${score}%, #1f2937 0);display:flex;align-items:center;justify-content:center;">
+              <div style="width:68px;height:68px;background:#111827;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                <span style="font-size:22px;font-weight:800;color:${color}">${score}</span>
+                <span style="font-size:10px;color:#6b7280">/100</span>
+              </div>
+            </div>
+            <div>
+              <h2 class="text-xl font-bold">Quality Score</h2>
+              <p class="text-gray-400 text-sm">${score >= 80 ? '🟢 Great code!' : score >= 60 ? '🟡 Decent, needs work' : '🔴 Needs significant improvement'}</p>
+            </div>
+          </div>
+          <div class="result-card"><h3 class="font-bold mb-3">📋 Summary</h3><p class="text-gray-300 text-sm leading-relaxed">${data.summary || ''}</p></div>
+          <div class="result-card"><h3 class="font-bold mb-3">✅ What's Good</h3>${list(data.good_parts)}</div>
+          <div class="result-card"><h3 class="font-bold mb-3">🐛 Bugs</h3>${list(data.bugs)}</div>
+          <div class="result-card"><h3 class="font-bold mb-3">🔒 Security</h3>${list(data.security)}</div>
+          <div class="result-card"><h3 class="font-bold mb-3">⚡ Performance</h3>${list(data.performance)}</div>
+          <div class="result-card"><h3 class="font-bold mb-3">✨ Improvements</h3>${list(data.improvements)}</div>
+        `;
+      }
+      if (tab === 'bugs') {
+        const bugs = data.bugs || [];
+        const sev = data.severity || 'low';
+        return `
+          <div class="result-card flex items-center gap-6">
+            <div class="text-5xl">${data.total_bugs === 0 ? '✅' : '🐛'}</div>
+            <div>
+              <h2 class="text-xl font-bold">${data.total_bugs} Bug${data.total_bugs !== 1 ? 's' : ''} Found</h2>
+              <p class="severity-${sev} text-sm font-semibold capitalize">Severity: ${sev}</p>
+            </div>
+          </div>
+          ${bugs.map(b => `
+            <div class="result-card">
+              <div class="flex items-center gap-2 mb-2">
+                <span class="text-red-400 font-bold text-sm">Line ${b.line}</span>
+                <span class="text-xs px-2 py-0.5 rounded-full bg-red-500/10 text-red-400 border border-red-500/20">${b.type}</span>
+              </div>
+              <p class="text-gray-300 text-sm mb-2">🔴 ${b.description}</p>
+              <p class="text-green-400 text-sm">✅ Fix: ${b.fix}</p>
+            </div>
+          `).join('')}
+          ${data.fixed_code ? `
+            <div class="result-card">
+              <h3 class="font-bold mb-3">✅ Fixed Code</h3>
+              <pre class="text-green-400 text-xs overflow-x-auto bg-black/30 p-4 rounded-xl" style="font-family:'Fira Code',monospace">${data.fixed_code}</pre>
+            </div>` : ''}
+        `;
+      }
+      if (tab === 'explain') {
+        const lines = data.line_by_line || [];
+        return `
+          <div class="result-card"><h3 class="font-bold mb-3">📋 Overview</h3><p class="text-gray-300 text-sm leading-relaxed">${data.overview || ''}</p></div>
+          <div class="result-card">
+            <h3 class="font-bold mb-4">🔍 Line by Line</h3>
+            ${lines.map(l => `
+              <div class="mb-4 pb-4 border-b border-white/5 last:border-0">
+                <pre class="text-purple-400 text-xs mb-1 overflow-x-auto" style="font-family:'Fira Code',monospace">${l.line}</pre>
+                <p class="text-gray-300 text-sm">→ ${l.explanation}</p>
+              </div>`).join('')}
+          </div>
+          <div class="result-card"><h3 class="font-bold mb-3">💡 Key Concepts</h3>${list(data.key_concepts)}</div>
+          <div class="result-card"><h3 class="font-bold mb-3">🎤 Interview Tips</h3>${list(data.interview_tips)}</div>
+        `;
+      }
+    }
+
+    // ── COMPLEXITY ANALYZER ──
+    document.getElementById('cx-analyzeBtn').addEventListener('click', async () => {
+      const code = document.getElementById('cx-codeInput').value.trim();
+      const language = document.getElementById('cx-language').value;
+      if (!code) { alert('Please paste some code first!'); return; }
+      document.getElementById('cx-loading').classList.remove('hidden');
+      document.getElementById('cx-results').classList.add('hidden');
+      document.getElementById('cx-analyzeBtn').disabled = true;
+      try {
+        const headers = await authHeader();
+        const res = await fetch(API + '/complexity', { method: 'POST', headers, body: JSON.stringify({ code, language }) });
+        const data = await res.json();
+        document.getElementById('cx-loading').classList.add('hidden');
+        document.getElementById('cx-results').classList.remove('hidden');
+        if (!res.ok) { document.getElementById('cx-results').innerHTML = errorCard(data.detail); }
+        else {
+          document.getElementById('cx-results').innerHTML = `
+            <div class="result-card flex items-center gap-8 flex-wrap">
+              <div><p class="text-gray-400 text-xs mb-1">⏱️ Time Complexity</p><p class="text-2xl font-bold text-purple-400" style="font-family:'Fira Code',monospace">${data.time_complexity || '—'}</p></div>
+              <div><p class="text-gray-400 text-xs mb-1">💾 Space Complexity</p><p class="text-2xl font-bold text-blue-400" style="font-family:'Fira Code',monospace">${data.space_complexity || '—'}</p></div>
+            </div>
+            <div class="result-card"><h3 class="font-bold mb-3">📋 Explanation</h3><p class="text-gray-300 text-sm leading-relaxed">${data.explanation || ''}</p></div>
+            <div class="result-card"><h3 class="font-bold mb-3">🚧 Bottlenecks</h3>${list(data.bottlenecks)}</div>
+            <div class="result-card"><h3 class="font-bold mb-3">✨ Optimization Tips</h3>${list(data.optimization_tips)}</div>
+          `;
+        }
+      } catch (err) {
+        document.getElementById('cx-loading').classList.add('hidden');
+        document.getElementById('cx-results').classList.remove('hidden');
+        document.getElementById('cx-results').innerHTML = errorCard(err.message);
+      }
+      document.getElementById('cx-analyzeBtn').disabled = false;
+    });
+
+    // ── CODE CONVERTER ──
+    document.getElementById('cv-convertBtn').addEventListener('click', async () => {
+      const code = document.getElementById('cv-codeInput').value.trim();
+      const source_language = document.getElementById('cv-source').value;
+      const target_language = document.getElementById('cv-target').value;
+      if (!code) { alert('Please paste some code first!'); return; }
+      if (source_language === target_language) { alert('Pick two different languages!'); return; }
+      document.getElementById('cv-loading').classList.remove('hidden');
+      document.getElementById('cv-results').classList.add('hidden');
+      document.getElementById('cv-convertBtn').disabled = true;
+      try {
+        const headers = await authHeader();
+        const res = await fetch(API + '/convert', { method: 'POST', headers, body: JSON.stringify({ code, source_language, target_language }) });
+        const data = await res.json();
+        document.getElementById('cv-loading').classList.add('hidden');
+        document.getElementById('cv-results').classList.remove('hidden');
+        if (!res.ok) { document.getElementById('cv-results').innerHTML = errorCard(data.detail); }
+        else {
+          document.getElementById('cv-results').innerHTML = `
+            <div class="result-card">
+              <h3 class="font-bold mb-3">✅ Converted to ${target_language}</h3>
+              <pre class="text-green-400 text-xs overflow-x-auto bg-black/30 p-4 rounded-xl" style="font-family:'Fira Code',monospace">${data.converted_code || ''}</pre>
+            </div>
+            <div class="result-card"><h3 class="font-bold mb-3">📝 Notes</h3>${list(data.notes)}</div>
+            <div class="result-card"><h3 class="font-bold mb-3">⚠️ Unsupported</h3>${list(data.unsupported)}</div>
+          `;
+        }
+      } catch (err) {
+        document.getElementById('cv-loading').classList.add('hidden');
+        document.getElementById('cv-results').classList.remove('hidden');
+        document.getElementById('cv-results').innerHTML = errorCard(err.message);
+      }
+      document.getElementById('cv-convertBtn').disabled = false;
+    });
+
+    // ── LEARNING ROADMAP: mode toggle ──
+    const rmTabDsa  = document.getElementById('rm-tabDsa');
+    const rmTabAi   = document.getElementById('rm-tabAi');
+    const rmDsaMode = document.getElementById('rm-dsaMode');
+    const rmAiMode  = document.getElementById('rm-aiMode');
+    const rmSubtitle = document.getElementById('rm-modeSubtitle');
+
+    function setRoadmapMode(mode) {
+      const isDsa = mode === 'dsa';
+      rmTabDsa.classList.toggle('active', isDsa);
+      rmTabAi.classList.toggle('active', !isDsa);
+      rmDsaMode.classList.toggle('hidden', !isDsa);
+      rmAiMode.classList.toggle('hidden', isDsa);
+      rmSubtitle.textContent = isDsa
+        ? 'Start from basics · Master patterns · Crack coding interviews'
+        : 'A personalized study plan based on your history';
+    }
+    rmTabDsa.addEventListener('click', () => setRoadmapMode('dsa'));
+    rmTabAi.addEventListener('click',  () => setRoadmapMode('ai'));
+    setRoadmapMode('dsa'); // default view
+
+    // ── LEARNING ROADMAP: static DSA curriculum (same structure for every
+    //    language — only Phase 1 differs by language) ──
+    // Topic structure (id, title, phase) is the same for every language —
+    // only the syntax-specific "detail" text changes. This avoids fully
+    // duplicating all 6 phases four times over.
+    const DSA_PHASES_STRUCTURE = [
+      { id: 'phase1', name: 'Phase 1: Programming Fundamentals',
+        topics: [
+          { id: 'p1_variables', title: 'Variables' },
+          { id: 'p1_datatypes', title: 'Data Types' },
+          { id: 'p1_loops',     title: 'Loops' },
+          { id: 'p1_functions', title: 'Functions' },
+          { id: 'p1_recursion', title: 'Recursion' },
+        ]},
+      { id: 'phase2', name: 'Phase 2: Basic DSA',
+        topics: [
+          { id: 'p2_arrays',    title: 'Arrays' },
+          { id: 'p2_strings',   title: 'Strings' },
+          { id: 'p2_hashing',   title: 'Hashing' },
+          { id: 'p2_sorting',   title: 'Sorting' },
+          { id: 'p2_searching', title: 'Searching' },
+        ]},
+      { id: 'phase3', name: 'Phase 3: Intermediate DSA',
+        topics: [
+          { id: 'p3_linkedlist', title: 'Linked List' },
+          { id: 'p3_stack',      title: 'Stack' },
+          { id: 'p3_queue',      title: 'Queue' },
+          { id: 'p3_deque',      title: 'Deque' },
+          { id: 'p3_pq',         title: 'Priority Queue' },
+        ]},
+      { id: 'phase4', name: 'Phase 4: Trees',
+        topics: [
+          { id: 'p4_binarytree', title: 'Binary Tree' },
+          { id: 'p4_bst',        title: 'BST' },
+          { id: 'p4_traversals', title: 'Traversals' },
+          { id: 'p4_heap',       title: 'Heap' },
+          { id: 'p4_trie',       title: 'Trie' },
+        ]},
+      { id: 'phase5', name: 'Phase 5: Advanced DSA',
+        topics: [
+          { id: 'p5_graphs',       title: 'Graphs' },
+          { id: 'p5_dp',           title: 'Dynamic Programming' },
+          { id: 'p5_greedy',       title: 'Greedy' },
+          { id: 'p5_backtracking', title: 'Backtracking' },
+          { id: 'p5_segtree',      title: 'Segment Tree' },
+          { id: 'p5_dsu',          title: 'Disjoint Set' },
+        ]},
+      { id: 'phase6', name: 'Phase 6: Interview Patterns',
+        topics: [
+          { id: 'p6_sliding',   title: 'Sliding Window' },
+          { id: 'p6_twoptr',    title: 'Two Pointers' },
+          { id: 'p6_fastslow',  title: 'Fast & Slow Pointer' },
+          { id: 'p6_binsearch', title: 'Binary Search Pattern' },
+          { id: 'p6_intervals', title: 'Merge Intervals' },
+          { id: 'p6_monostack', title: 'Monotonic Stack' },
+        ]},
+    ];
+
+    // Per-language, syntax-specific detail text for every topic above.
+    const DSA_DETAILS_BY_LANG = {
+      python: {
+        p1_variables: 'int/float/str/bool, dynamic typing, basic I/O with input()/print().',
+        p1_datatypes: 'Lists, tuples, dicts, sets — when to use each.',
+        p1_loops: 'for/while loops, range(), break/continue, list comprehensions.',
+        p1_functions: 'def, default args, *args/**kwargs, return values.',
+        p1_recursion: 'Base cases, call stack, simple recursive problems (factorial, Fibonacci).',
+        p2_arrays: 'List traversal, in-place updates, prefix sums using lists.',
+        p2_strings: 'Slicing, string methods, str.join()/split(), common string algorithms.',
+        p2_hashing: 'dict/set usage, frequency counting, two-sum style problems.',
+        p2_sorting: 'Bubble, merge, quick sort; sorted()/list.sort() with custom keys.',
+        p2_searching: 'Linear search, binary search, the bisect module.',
+        p3_linkedlist: 'Singly/doubly linked lists using classes, reversal, cycle detection.',
+        p3_stack: 'list as a stack (append/pop), monotonic stack problems.',
+        p3_queue: 'collections.deque as a FIFO queue, circular queue logic.',
+        p3_deque: 'collections.deque for O(1) operations on both ends, sliding window use cases.',
+        p3_pq: 'heapq module as a min-heap, top-k style problems.',
+        p4_binarytree: 'Custom Node class, DFS/BFS traversals, height/depth problems.',
+        p4_bst: 'Insert/search/delete on a BST built from Node classes, validating a BST.',
+        p4_traversals: 'Recursive and iterative inorder, preorder, postorder, level-order.',
+        p4_heap: 'heapq module for min-heap/max-heap, heapify, common heap problems.',
+        p4_trie: 'Trie built with nested dicts, insert/search, autocomplete-style problems.',
+        p5_graphs: 'Adjacency list with dict/list, BFS, DFS, Dijkstra (heapq-based).',
+        p5_dp: 'Memoization with functools.lru_cache, tabulation, classic DP patterns.',
+        p5_greedy: 'Interval scheduling, activity selection, greedy proofs.',
+        p5_backtracking: 'Subsets, permutations, N-Queens style problems using recursion.',
+        p5_segtree: 'Segment tree built with a list/array, range queries and updates in O(log n).',
+        p5_dsu: 'Union-Find with a parent list, path compression, union by rank.',
+        p6_sliding: 'Fixed/variable window problems on lists and strings.',
+        p6_twoptr: 'Sorted list problems, pair-sum patterns using two indices.',
+        p6_fastslow: 'Cycle detection, finding the middle of a linked list with two pointers.',
+        p6_binsearch: 'Search space reduction beyond simple sorted lists, using bisect or manual loops.',
+        p6_intervals: 'Overlapping interval problems, sorting by start/end.',
+        p6_monostack: 'Next greater/smaller element style problems using a list as a stack.',
+      },
+      java: {
+        p1_variables: 'Primitives vs objects, declaration, basic I/O with Scanner.',
+        p1_datatypes: 'Arrays, ArrayList, HashMap — when to use each.',
+        p1_loops: 'for/while loops, enhanced for-each, break/continue.',
+        p1_functions: 'Method declarations, overloading, return types, static vs instance.',
+        p1_recursion: 'Base cases, call stack, simple recursive problems (factorial, Fibonacci).',
+        p2_arrays: 'Array traversal, in-place updates, prefix sums.',
+        p2_strings: 'StringBuilder, String methods, common string algorithms.',
+        p2_hashing: 'HashMap/HashSet, frequency counting, two-sum style problems.',
+        p2_sorting: 'Bubble, merge, quick sort; Collections.sort()/Arrays.sort() with Comparators.',
+        p2_searching: 'Linear search, binary search, Arrays.binarySearch().',
+        p3_linkedlist: 'Custom Node class, singly/doubly lists, the built-in LinkedList class.',
+        p3_stack: 'java.util.Stack or Deque as a stack, monotonic stack problems.',
+        p3_queue: 'java.util.Queue/ArrayDeque, circular queue logic.',
+        p3_deque: 'java.util.Deque for O(1) operations on both ends, sliding window use cases.',
+        p3_pq: 'PriorityQueue class, top-k style problems with custom Comparators.',
+        p4_binarytree: 'Custom TreeNode class, DFS/BFS traversals, height/depth problems.',
+        p4_bst: 'Insert/search/delete on a BST built from TreeNode, validating a BST.',
+        p4_traversals: 'Recursive and iterative inorder, preorder, postorder, level-order.',
+        p4_heap: 'PriorityQueue as min-heap/max-heap, common heap problems.',
+        p4_trie: 'Trie built with TreeNode arrays/HashMap children, autocomplete-style problems.',
+        p5_graphs: 'Adjacency list with ArrayList<List<Integer>>, BFS, DFS, Dijkstra.',
+        p5_dp: 'Memoization with HashMap, tabulation with arrays, classic DP patterns.',
+        p5_greedy: 'Interval scheduling, activity selection, greedy proofs.',
+        p5_backtracking: 'Subsets, permutations, N-Queens style problems using recursion.',
+        p5_segtree: 'Segment tree built with an array, range queries and updates in O(log n).',
+        p5_dsu: 'Union-Find with a parent array, path compression, union by rank.',
+        p6_sliding: 'Fixed/variable window problems on arrays and Strings.',
+        p6_twoptr: 'Sorted array problems, pair-sum patterns using two indices.',
+        p6_fastslow: 'Cycle detection, finding the middle of a linked list with two pointers.',
+        p6_binsearch: 'Search space reduction beyond simple sorted arrays.',
+        p6_intervals: 'Overlapping interval problems, sorting with Comparators.',
+        p6_monostack: 'Next greater/smaller element style problems using a Deque as a stack.',
+      },
+      cpp: {
+        p1_variables: 'Primitives, declaration, basic I/O with cin/cout.',
+        p1_datatypes: 'Arrays, vectors, maps — when to use each.',
+        p1_loops: 'for/while loops, range-based for, break/continue.',
+        p1_functions: 'Function declarations, default args, pass by value vs reference.',
+        p1_recursion: 'Base cases, call stack, simple recursive problems (factorial, Fibonacci).',
+        p2_arrays: 'vector traversal, in-place updates, prefix sums.',
+        p2_strings: 'std::string methods, substr, common string algorithms.',
+        p2_hashing: 'unordered_map/unordered_set, frequency counting, two-sum style problems.',
+        p2_sorting: 'Bubble, merge, quick sort; std::sort with custom comparators.',
+        p2_searching: 'Linear search, binary search, std::lower_bound/upper_bound.',
+        p3_linkedlist: 'Struct Node with pointers, singly/doubly lists, cycle detection.',
+        p3_stack: 'std::stack, monotonic stack problems.',
+        p3_queue: 'std::queue, circular queue logic.',
+        p3_deque: 'std::deque for O(1) operations on both ends, sliding window use cases.',
+        p3_pq: 'std::priority_queue, top-k style problems with custom comparators.',
+        p4_binarytree: 'Struct TreeNode with pointers, DFS/BFS traversals, height/depth problems.',
+        p4_bst: 'Insert/search/delete on a BST built from TreeNode, validating a BST.',
+        p4_traversals: 'Recursive and iterative inorder, preorder, postorder, level-order.',
+        p4_heap: 'std::priority_queue as min-heap/max-heap, common heap problems.',
+        p4_trie: 'Trie built with struct nodes/arrays, autocomplete-style problems.',
+        p5_graphs: 'Adjacency list with vector<vector<int>>, BFS, DFS, Dijkstra.',
+        p5_dp: 'Memoization with arrays/maps, tabulation, classic DP patterns.',
+        p5_greedy: 'Interval scheduling, activity selection, greedy proofs.',
+        p5_backtracking: 'Subsets, permutations, N-Queens style problems using recursion.',
+        p5_segtree: 'Segment tree built with a vector, range queries and updates in O(log n).',
+        p5_dsu: 'Union-Find with a parent vector, path compression, union by rank.',
+        p6_sliding: 'Fixed/variable window problems on vectors and strings.',
+        p6_twoptr: 'Sorted vector problems, pair-sum patterns using two indices.',
+        p6_fastslow: 'Cycle detection, finding the middle of a linked list with two pointers.',
+        p6_binsearch: 'Search space reduction beyond simple sorted vectors.',
+        p6_intervals: 'Overlapping interval problems, sorting with custom comparators.',
+        p6_monostack: 'Next greater/smaller element style problems using std::stack.',
+      },
+      c: {
+        p1_variables: 'Primitives, declaration, basic I/O with scanf/printf.',
+        p1_datatypes: 'Arrays, structs, pointers — when to use each.',
+        p1_loops: 'for/while loops, break/continue.',
+        p1_functions: 'Function declarations, pass by value vs pointer, return types.',
+        p1_recursion: 'Base cases, call stack, simple recursive problems (factorial, Fibonacci).',
+        p2_arrays: 'Array traversal, in-place updates, prefix sums.',
+        p2_strings: 'char arrays, string.h functions, common string algorithms.',
+        p2_hashing: 'Manual hash table implementation, frequency counting, two-sum style problems.',
+        p2_sorting: 'Bubble, merge, quick sort; qsort() with comparator functions.',
+        p2_searching: 'Linear search, binary search implementations.',
+        p3_linkedlist: 'Struct Node with pointers, singly/doubly lists, cycle detection.',
+        p3_stack: 'Array/pointer-based stack implementation, monotonic stack problems.',
+        p3_queue: 'Array/pointer-based queue implementation, circular queue logic.',
+        p3_deque: 'Array/pointer-based deque for O(1) operations on both ends, sliding window use cases.',
+        p3_pq: 'Manual heap-based priority queue, top-k style problems.',
+        p4_binarytree: 'Struct TreeNode with pointers, DFS/BFS traversals, height/depth problems.',
+        p4_bst: 'Insert/search/delete on a BST built from TreeNode, validating a BST.',
+        p4_traversals: 'Recursive and iterative inorder, preorder, postorder, level-order.',
+        p4_heap: 'Manual heap implementation (no built-in), common heap problems.',
+        p4_trie: 'Trie built with struct nodes and pointer arrays, autocomplete-style problems.',
+        p5_graphs: 'Adjacency list/matrix with arrays, BFS, DFS, Dijkstra.',
+        p5_dp: 'Memoization with arrays, tabulation, classic DP patterns.',
+        p5_greedy: 'Interval scheduling, activity selection, greedy proofs.',
+        p5_backtracking: 'Subsets, permutations, N-Queens style problems using recursion.',
+        p5_segtree: 'Segment tree built with an array, range queries and updates in O(log n).',
+        p5_dsu: 'Union-Find with a parent array, path compression, union by rank.',
+        p6_sliding: 'Fixed/variable window problems on arrays.',
+        p6_twoptr: 'Sorted array problems, pair-sum patterns using two indices.',
+        p6_fastslow: 'Cycle detection, finding the middle of a linked list with two pointers.',
+        p6_binsearch: 'Search space reduction beyond simple sorted arrays.',
+        p6_intervals: 'Overlapping interval problems, sorting with qsort().',
+        p6_monostack: 'Next greater/smaller element style problems using an array-based stack.',
+      },
+    };
+
+    function buildFullCurriculum(language) {
+      const details = DSA_DETAILS_BY_LANG[language] || DSA_DETAILS_BY_LANG.python;
+      return DSA_PHASES_STRUCTURE.map(phase => ({
+        id: phase.id,
+        name: phase.name,
+        topics: phase.topics.map(t => ({
+          id: t.id,
+          title: t.title,
+          detail: details[t.id] || '',
+        })),
+      }));
+    }
+
+    const rmLangGate         = document.getElementById('rm-langGate');
+    const rmDsaContent       = document.getElementById('rm-dsaContent');
+    const rmDsaResults       = document.getElementById('rm-dsaResults');
+    let dsaCompletedSet  = new Set();
+    let selectedLanguage = null; // null until the user actually picks one
+
+    function setActiveLangCard(language) {
+      document.querySelectorAll('.lang-card').forEach(card => {
+        card.classList.toggle('active', card.dataset.lang === language);
+      });
+    }
+
+    async function loadDsaProgress(language) {
+      try {
+        const headers = await authHeader();
+        const res = await fetch(`${API}/dsa-progress/${language}`, { headers });
+        const data = await res.json();
+        dsaCompletedSet = new Set(data.completed_topics || []);
+      } catch (e) {
+        dsaCompletedSet = new Set(); // fall back to unchecked if it fails to load
+      }
+    }
+
+    async function saveDsaProgress(language, topicId, completed) {
+      try {
+        const headers = await authHeader();
+        await fetch(`${API}/dsa-progress`, {
+          method: 'POST', headers,
+          body: JSON.stringify({ language, topic_id: topicId, completed })
+        });
+      } catch (e) {
+        console.error('Failed to save DSA progress:', e);
+      }
+    }
+
+    function renderDsaRoadmap() {
+      const language = selectedLanguage;
+      const phases = buildFullCurriculum(language);
+      const allTopics = phases.flatMap(p => p.topics);
+      const total = allTopics.length;
+      const done = allTopics.filter(t => dsaCompletedSet.has(t.id)).length;
+
+      rmDsaResults.innerHTML = `
+        <div class="result-card mb-4">
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="font-bold">📈 Progress</h3>
+            <span class="text-sm text-gray-400">${done} / ${total} topics</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-white/5 overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-indigo-500 to-purple-500" style="width:${total ? (done/total*100) : 0}%"></div>
+          </div>
+        </div>
+        ${phases.map(phase => {
+          const phaseDone  = phase.topics.filter(t => dsaCompletedSet.has(t.id)).length;
+          const phaseTotal = phase.topics.length;
+          return `
+            <div class="result-card mb-4">
+              <div class="flex justify-between items-center mb-4">
+                <h3 class="font-bold">${phase.name}</h3>
+                <span class="text-xs text-gray-500">${phaseDone} / ${phaseTotal}</span>
+              </div>
+              ${phase.topics.map((t, i) => `
+                <label class="dsa-stage flex items-start gap-3 mb-5 pb-5 border-b border-white/5 last:border-0 last:mb-0 last:pb-0 cursor-pointer">
+                  <input type="checkbox" data-topic="${t.id}"
+                    class="dsa-checkbox mt-1 w-4 h-4 rounded accent-purple-500 cursor-pointer"
+                    ${dsaCompletedSet.has(t.id) ? 'checked' : ''}/>
+                  <div class="${dsaCompletedSet.has(t.id) ? 'opacity-50' : ''}">
+                    <h4 class="font-bold mb-1 ${dsaCompletedSet.has(t.id) ? 'line-through' : ''}">${t.title}</h4>
+                    <p class="text-gray-400 text-sm">${t.detail}</p>
+                  </div>
+                </label>
+              `).join('')}
+            </div>
+          `;
+        }).join('')}
+      `;
+
+      rmDsaResults.querySelectorAll('.dsa-checkbox').forEach(box => {
+        box.addEventListener('change', async (e) => {
+          const topicId   = e.target.dataset.topic;
+          const completed = e.target.checked;
+          if (completed) dsaCompletedSet.add(topicId); else dsaCompletedSet.delete(topicId);
+          renderDsaRoadmap(); // instant UI feedback (strikethrough + progress bar)
+          await saveDsaProgress(language, topicId, completed);
+        });
+      });
+    }
+
+    async function loadAndRenderDsa(language) {
+      selectedLanguage = language;
+      rmDsaResults.innerHTML = '<p class="text-gray-500 text-sm text-center py-8">Loading your progress...</p>';
+      await loadDsaProgress(language);
+      renderDsaRoadmap();
+    }
+
+    // Card click handlers — both the gate grid and the always-visible grid
+    // share the same .lang-card class, so one listener covers both.
+    document.querySelectorAll('.lang-card').forEach(card => {
+      card.addEventListener('click', async () => {
+        const language = card.dataset.lang;
+        setActiveLangCard(language);
+        rmLangGate.classList.add('hidden');
+        rmDsaContent.classList.remove('hidden');
+        await loadAndRenderDsa(language);
+      });
+    });
+
+    // NOTE: deliberately no auto-load on auth state change anymore — the
+    // roadmap stays behind the language gate until the user actually picks
+    // one, even across logins. (Their checkbox progress for whichever
+    // language they pick is still fetched fresh from Firestore at that point.)
+
+    // ── LEARNING ROADMAP: AI Personalized (unchanged) ──
+    document.getElementById('rm-generateBtn').addEventListener('click', async () => {
+      document.getElementById('rm-loading').classList.remove('hidden');
+      document.getElementById('rm-results').classList.add('hidden');
+      document.getElementById('rm-generateBtn').disabled = true;
+      try {
+        const headers = await authHeader();
+        const res = await fetch(API + '/roadmap', { method: 'POST', headers });
+        const data = await res.json();
+        document.getElementById('rm-loading').classList.add('hidden');
+        document.getElementById('rm-results').classList.remove('hidden');
+        if (!res.ok) { document.getElementById('rm-results').innerHTML = errorCard(data.detail); }
+        else {
+          const stages = data.roadmap || [];
+          document.getElementById('rm-results').innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <div class="result-card"><h3 class="font-bold mb-3">💪 Strengths</h3>${list(data.strengths)}</div>
+              <div class="result-card"><h3 class="font-bold mb-3">🎯 Focus Areas</h3>${list(data.weaknesses)}</div>
+            </div>
+            <div class="result-card">
+              <h3 class="font-bold mb-4">🗺️ Your Roadmap</h3>
+              ${stages.map((s, i) => `
+                <div class="flex gap-4 mb-4 pb-4 border-b border-white/5 last:border-0">
+                  <div class="w-9 h-9 rounded-full bg-purple-500/15 border border-purple-500/30 flex items-center justify-center font-bold text-sm shrink-0">${i+1}</div>
+                  <div>
+                    <p class="text-xs text-gray-500 mb-1">${s.stage}</p>
+                    <h4 class="font-bold mb-1">${s.focus}</h4>
+                    <p class="text-gray-400 text-sm">${s.goal}</p>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        }
+      } catch (err) {
+        document.getElementById('rm-loading').classList.add('hidden');
+        document.getElementById('rm-results').classList.remove('hidden');
+        document.getElementById('rm-results').innerHTML = errorCard(err.message);
+      }
+      document.getElementById('rm-generateBtn').disabled = false;
+    });
+
+    // ── PROGRESS TRACKING ──
+    async function loadProgress() {
+      document.getElementById('pg-loading').classList.remove('hidden');
+      document.getElementById('pg-results').classList.add('hidden');
+      try {
+        const headers = await authHeader();
+        const res = await fetch(API + '/progress', { method: 'GET', headers });
+        const data = await res.json();
+        document.getElementById('pg-loading').classList.add('hidden');
+        document.getElementById('pg-results').classList.remove('hidden');
+        if (!res.ok) { document.getElementById('pg-results').innerHTML = errorCard(data.detail); return; }
+
+        const weak = data.weak_topics || [];
+        const badges = data.badges || [];
+        const history = data.recent_history || [];
+        const toolUsage = data.tool_usage || {};
+
+        document.getElementById('pg-results').innerHTML = `
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+            <div class="stat-card"><p class="text-2xl font-bold text-purple-400">${data.coding_streak}🔥</p><p class="text-gray-400 text-xs mt-1">Day Streak</p></div>
+            <div class="stat-card"><p class="text-2xl font-bold text-blue-400">${data.total_sessions}</p><p class="text-gray-400 text-xs mt-1">Total Sessions</p></div>
+            <div class="stat-card"><p class="text-2xl font-bold text-green-400">${data.average_score ?? '—'}</p><p class="text-gray-400 text-xs mt-1">Avg Score</p></div>
+            <div class="stat-card"><p class="text-2xl font-bold text-pink-400">${badges.length}</p><p class="text-gray-400 text-xs mt-1">Badges Earned</p></div>
+          </div>
+
+          <div class="result-card">
+            <h3 class="font-bold mb-3">🏆 Badges</h3>
+            ${badges.length ? `<div class="grid grid-cols-2 md:grid-cols-3 gap-3">${badges.map(b => `
+              <div class="badge-card"><p class="font-bold text-sm">${b.name}</p><p class="text-gray-400 text-xs mt-1">${b.description}</p></div>
+            `).join('')}</div>` : '<p class="text-gray-500 text-sm">Use any AI tool to start earning badges!</p>'}
+          </div>
+
+          <div class="result-card">
+            <h3 class="font-bold mb-3">🎯 Weak Topics</h3>
+            ${weak.length ? weak.map(w => `<p class="mb-2 text-sm">• ${w.topic} <span class="text-gray-500">(${w.count}×)</span></p>`).join('') : '<p class="text-gray-500 text-sm">Not enough data yet — use Review or Bug Detector a few times.</p>'}
+          </div>
+
+          <div class="result-card">
+            <h3 class="font-bold mb-3">🛠️ Tool Usage</h3>
+            ${Object.keys(toolUsage).length ? Object.entries(toolUsage).map(([t,c]) => `<p class="mb-2 text-sm">• ${t} <span class="text-gray-500">(${c}×)</span></p>`).join('') : '<p class="text-gray-500 text-sm">None found ✅</p>'}
+          </div>
+
+          <div class="result-card">
+            <h3 class="font-bold mb-3">📜 Recent History</h3>
+            ${history.length ? history.map(h => `
+              <div class="flex justify-between items-center mb-2 pb-2 border-b border-white/5 last:border-0">
+                <span class="text-sm">${h.tool}${h.language ? ' · ' + h.language : ''}</span>
+                <span class="text-xs text-gray-500">${h.score !== null ? 'score ' + h.score : ''}</span>
+              </div>
+            `).join('') : '<p class="text-gray-500 text-sm">No activity yet — try a tool!</p>'}
+          </div>
+        `;
+      } catch (err) {
+        document.getElementById('pg-loading').classList.add('hidden');
+        document.getElementById('pg-results').classList.remove('hidden');
+        document.getElementById('pg-results').innerHTML = errorCard(err.message);
+      }
+    }
+
+    // ── TILE CLICK ROUTING ──
+    document.querySelectorAll('.feature-tile').forEach(tile => {
+      tile.addEventListener('click', () => {
+        const tool = tile.dataset.tool;
+        if (tool === 'review' || tool === 'bugs' || tool === 'explain') {
+          openCodetool(tool);
+        } else if (tool === 'progress') {
+          showScreen('screen-progress');
+          loadProgress();
+        } else {
+          showScreen('screen-' + tool);
+        }
+      });
+    });
+  </script>
+
+  <script>
+    // ── Ambient particle field — same as login/landing pages ──
+    const particleField = document.getElementById('particleField');
+    function spawnParticle() {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      const startX = Math.random() * window.innerWidth;
+      const duration = 14 + Math.random() * 10;
+      const size = 2 + Math.random() * 2;
+      p.style.left = `${startX}px`;
+      p.style.bottom = '-10px';
+      p.style.width = `${size}px`;
+      p.style.height = `${size}px`;
+      p.style.animationDuration = `${duration}s`;
+      particleField.appendChild(p);
+      setTimeout(() => p.remove(), duration * 1000);
+    }
+    for (let i = 0; i < 20; i++) setTimeout(() => spawnParticle(), i * 250);
+    setInterval(spawnParticle, 600);
+
+    // Floating code symbols with simulated depth (parallax trick)
+    const CODE_SYMBOLS = ['{ }', '< >', '( )', ';', '=>'];
+    function spawnCodeSymbol() {
+      const s = document.createElement('div');
+      s.className = 'code-symbol';
+      s.textContent = CODE_SYMBOLS[Math.floor(Math.random() * CODE_SYMBOLS.length)];
+
+      const depth = Math.random();
+      const fontSize = 11 + depth * 22;
+      const duration  = 18 - depth * 8;
+      const opacity   = 0.18 + depth * 0.35;
+      const blur      = (1 - depth) * 2.2;
+
+      const startX = Math.random() * window.innerWidth;
+      const drift = (8 + depth * 30) * (Math.random() < 0.5 ? -1 : 1);
+      s.style.left = `${startX}px`;
+      s.style.bottom = '-30px';
+      s.style.fontSize = `${fontSize}px`;
+      s.style.color = `rgba(167, 139, 250, ${opacity})`;
+      s.style.filter = `blur(${blur}px)`;
+      s.style.setProperty('--drift', `${drift}px`);
+      s.style.animationDuration = `${duration}s`;
+      particleField.appendChild(s);
+      setTimeout(() => s.remove(), duration * 1000);
+    }
+    for (let i = 0; i < 45; i++) setTimeout(() => spawnCodeSymbol(), i * 120);
+    setInterval(() => { spawnCodeSymbol(); spawnCodeSymbol(); spawnCodeSymbol(); }, 700);
+
+    // Cursor-triggered symbols
+    let lastCursorSpawn = 0;
+    const CURSOR_SPAWN_INTERVAL = 120;
+    document.addEventListener('mousemove', (e) => {
+      const now = Date.now();
+      if (now - lastCursorSpawn < CURSOR_SPAWN_INTERVAL) return;
+      lastCursorSpawn = now;
+      if (Math.random() > 0.55) return;
+
+      const s = document.createElement('div');
+      s.className = 'code-symbol cursor-symbol';
+      s.textContent = CODE_SYMBOLS[Math.floor(Math.random() * CODE_SYMBOLS.length)];
+      const driftX = (Math.random() - 0.5) * 50;
+      const driftY = -30 - Math.random() * 30;
+      s.style.left = `${e.clientX}px`;
+      s.style.top = `${e.clientY}px`;
+      s.style.fontSize = `${12 + Math.random() * 8}px`;
+      s.style.color = 'rgba(167, 139, 250, 0.35)';
+      s.style.setProperty('--cx', `${driftX}px`);
+      s.style.setProperty('--cy', `${driftY}px`);
+      particleField.appendChild(s);
+      setTimeout(() => s.remove(), 900);
+    });
+  </script>
+</body>
+</html>

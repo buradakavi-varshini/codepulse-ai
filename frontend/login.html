@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Login – CodePulse AI</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    * { font-family: 'Inter', sans-serif; }
+    body { background: #020817; }
+    .gradient-text {
+      background: linear-gradient(90deg, #60a5fa, #a78bfa, #f472b6);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .mesh-bg {
+      position: fixed; inset: 0; z-index: 0;
+      background:
+        radial-gradient(ellipse at 20% 30%, rgba(120,40,200,0.25) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 70%, rgba(0,100,255,0.2) 0%, transparent 50%);
+      animation: meshShift 8s ease-in-out infinite alternate;
+    }
+    @keyframes meshShift {
+      0% { opacity: 0.7; transform: scale(1); }
+      100% { opacity: 1; transform: scale(1.05); }
+    }
+
+    /* ── Particle field ── */
+    #particleField {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    }
+    .particle {
+      position: absolute;
+      width: 3px; height: 3px;
+      border-radius: 50%;
+      background: rgba(167, 139, 250, 0.5);
+      animation: floatUp linear infinite;
+    }
+    @keyframes floatUp {
+      0%   { transform: translateY(0) translateX(0); opacity: 0; }
+      10%  { opacity: 0.6; }
+      90%  { opacity: 0.3; }
+      100% { transform: translateY(-100vh) translateX(20px); opacity: 0; }
+    }
+    @keyframes floatUpFade {
+      0%   { transform: translateY(0) translateX(0); opacity: 0; }
+      10%  { opacity: 1; }
+      90%  { opacity: 1; }
+      100% { transform: translateY(-100vh) translateX(var(--drift, 20px)); opacity: 0; }
+    }
+    @keyframes cursorDrift {
+      0%   { transform: translate(-50%, -50%) scale(0.8); opacity: 0; }
+      15%  { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      100% { transform: translate(calc(-50% + var(--cx, 0px)), calc(-50% + var(--cy, -30px))) scale(0.9); opacity: 0; }
+    }
+    .code-symbol.cursor-symbol {
+      position: fixed;
+      animation: cursorDrift 0.9s ease-out forwards;
+    }
+
+    /* ── AI Lightning Bolt (replaces the sphere orb) ── */
+    #orbWrap {
+      position: relative;
+      width: 56px; height: 56px;
+      margin: 0 auto;
+    }
+    #orbSvg {
+      position: absolute; inset: 0;
+      transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.3s ease;
+      animation: boltPulse 4.5s ease-in-out infinite;
+    }
+    @keyframes boltPulse {
+      0%, 100% { transform: scale(1); }
+      50%      { transform: scale(1.08); }
+    }
+    #boltPath {
+      filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.75)) drop-shadow(0 0 16px rgba(217, 119, 6, 0.35));
+      transition: filter 0.3s ease;
+    }
+    #orbSvg.typing #boltPath {
+      filter: drop-shadow(0 0 14px rgba(253, 230, 138, 0.95)) drop-shadow(0 0 26px rgba(251, 191, 36, 0.55));
+    }
+    #orbSvg.success #boltPath {
+      filter: drop-shadow(0 0 16px rgba(253, 230, 138, 1)) drop-shadow(0 0 30px rgba(251, 191, 36, 0.6));
+    }
+    #orbSvg.error {
+      animation: boltShake 0.4s ease, boltPulse 4.5s ease-in-out infinite;
+    }
+    #orbSvg.error #boltPath {
+      filter: drop-shadow(0 0 14px rgba(239, 68, 68, 0.85)) drop-shadow(0 0 26px rgba(239, 68, 68, 0.4));
+    }
+    @keyframes boltShake {
+      0%, 100% { transform: translateX(0) scale(1); }
+      25%      { transform: translateX(-5px) scale(1); }
+      75%      { transform: translateX(5px) scale(1); }
+    }
+
+    /* ── Energy wave: brief expanding ring on hover ── */
+    .energy-wave {
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 56px; height: 56px;
+      margin: -28px 0 0 -28px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(251, 191, 36, 0.55);
+      animation: rippleOut 0.8s ease-out forwards;
+      pointer-events: none;
+    }
+
+    /* ── Spark: tiny bright dot that flicks outward briefly ── */
+    .spark {
+      position: absolute;
+      width: 3px; height: 3px;
+      border-radius: 50%;
+      background: #fde68a;
+      box-shadow: 0 0 6px 2px rgba(251, 191, 36, 0.9);
+      animation: sparkFly 0.5s ease-out forwards;
+      pointer-events: none;
+    }
+    @keyframes sparkFly {
+      0%   { opacity: 1; transform: translate(0, 0) scale(1); }
+      100% { opacity: 0; transform: translate(var(--sx), var(--sy)) scale(0.3); }
+    }
+    #orbStatus {
+      text-align: center;
+      font-size: 11px;
+      color: #fbbf24;
+      letter-spacing: 0.04em;
+      margin-bottom: 10px;
+      height: 14px;
+      transition: opacity 0.3s ease;
+    }
+
+    /* ── Rotating welcome line ── */
+    #rotatingText {
+      display: inline-block;
+      min-height: 1.4em;
+    }
+    .rotate-fade {
+      animation: rotateFade 3s ease-in-out infinite;
+    }
+    @keyframes rotateFade {
+      0%, 8%   { opacity: 0; transform: translateY(4px); }
+      15%, 85% { opacity: 1; transform: translateY(0); }
+      92%, 100%{ opacity: 0; transform: translateY(-4px); }
+    }
+    .glow-btn {
+      background: linear-gradient(90deg, #6366f1, #8b5cf6);
+      background-size: 160% 100%;
+      transition: all 0.3s ease, background-position 0.6s ease;
+      box-shadow: 0 0 25px rgba(99,102,241,0.5);
+    }
+    .glow-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 0 45px rgba(99,102,241,0.8);
+      background-position: 100% 0;
+    }
+    .glow-btn:active:not(:disabled) { transform: scale(0.97); }
+    .glow-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+    .glass-card {
+      background: rgba(255,255,255,0.04);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 22px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.05);
+    }
+
+    /* ── Orb ripple, emitted once when an OTP is sent ── */
+    .orb-ripple {
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 56px; height: 56px;
+      margin: -28px 0 0 -28px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(251, 191, 36, 0.6);
+      animation: rippleOut 1s ease-out forwards;
+      pointer-events: none;
+    }
+    @keyframes rippleOut {
+      0%   { transform: scale(1);   opacity: 0.8; }
+      100% { transform: scale(2.6); opacity: 0; }
+    }
+
+    /* ── Floating code symbols, with simulated depth: near symbols are
+         bigger/faster/sharper, far ones smaller/slower/blurrier ── */
+    .code-symbol {
+      position: absolute;
+      font-family: 'Courier New', monospace;
+      font-weight: 700;
+      animation: floatUpFade linear infinite;
+      user-select: none;
+      will-change: transform, opacity;
+    }
+
+    /* ── Button arrow slide on hover ── */
+    .btn-arrow { display: inline-block; transition: transform 0.25s ease; }
+    .glow-btn:hover:not(:disabled) .btn-arrow { transform: translateX(4px); }
+    .input-field {
+      width: 100%;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      padding: 12px 16px;
+      color: white; font-size: 14px;
+      transition: border-color 0.2s;
+    }
+    .input-field:focus { outline: none; border-color: rgba(99,102,241,0.6); }
+    .input-field::placeholder { color: #4b5563; }
+    .otp-input {
+      width: 60px; height: 64px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 14px;
+      color: white; font-size: 26px; font-weight: 700;
+      text-align: center; transition: all 0.2s;
+    }
+    .otp-input:focus { outline: none; border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139,92,246,0.2); }
+    .otp-input.success { border-color: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,0.2); }
+    .otp-input.error { border-color: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,0.2); }
+    .step { display: none; }
+    .step.active { display: block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      display: inline-block; width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff; border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle; margin-right: 6px;
+    }
+  </style>
+</head>
+<body class="text-white min-h-screen flex items-center justify-center px-6 py-10">
+  <div class="mesh-bg"></div>
+  <div id="particleField"></div>
+
+  <div class="relative z-10 w-full max-w-md">
+    <div class="text-center mb-10">
+      <div id="orbWrap" class="mb-5">
+        <svg id="orbSvg" viewBox="0 0 56 56" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="boltGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fde68a"/>
+              <stop offset="50%" stop-color="#fbbf24"/>
+              <stop offset="100%" stop-color="#d97706"/>
+            </linearGradient>
+          </defs>
+          <path id="boltPath" d="M30 4 L14 32 L25 32 L21 52 L42 24 L30 24 Z" fill="url(#boltGradient)"/>
+        </svg>
+      </div>
+      <p id="orbStatus" class="mb-3">AI is ready…</p>
+      <h1 class="text-3xl font-extrabold gradient-text mb-2">CodePulse AI</h1>
+      <p class="text-gray-400 text-sm" id="rotatingText"></p>
+    </div>
+
+    <div class="glass-card p-8 shadow-2xl">
+
+      <!-- STEP 1: Email only — works for everyone, new or returning -->
+      <div class="step active" id="emailStep">
+        <h2 class="text-xl font-bold text-center mb-1">Welcome, Coder 👨‍💻</h2>
+        <p class="text-gray-400 text-xs text-center mb-6"> New here? We'll set up your account automatically.</p>
+        <div class="space-y-3">
+          <input id="loginEmail" type="email" placeholder="Email address" class="input-field"/>
+          <button id="sendOtpBtn" class="glow-btn w-full py-3 rounded-xl font-bold text-sm">Verify<span class="btn-arrow">→</span></button>
+        </div>
+        <p id="emailError" class="text-red-400 text-xs mt-3 hidden"></p>
+        <p class="text-gray-500 text-[11px] text-center mt-5">
+          🔒 Secure sign-in · No password required · Free forever
+        </p>
+      </div>
+
+      <!-- STEP 2: OTP -->
+      <div class="step" id="otpStep">
+        <div class="text-center mb-6">
+          <div class="text-4xl mb-3">📧</div>
+          <h3 class="font-bold text-lg mb-1">Check your email!</h3>
+          <p class="text-gray-400 text-xs" id="otpSentTo">We sent a 4-digit code to your email</p>
+          <div class="flex flex-col items-center mt-4">
+            <svg width="56" height="56" viewBox="0 0 32 32">
+              <circle cx="16" cy="16" r="14" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="2"/>
+              <circle cx="16" cy="16" r="14" fill="none" stroke="#8b5cf6" stroke-width="2"
+                id="timerRing" style="transform:rotate(-90deg);transform-origin:center"
+                stroke-dasharray="88" stroke-dashoffset="0" stroke-linecap="round"/>
+            </svg>
+            <span id="timerText" class="text-purple-400 font-bold font-mono text-sm -mt-10 z-10 relative">5:00</span>
+            <p class="text-gray-500 text-xs mt-2">Code expires in</p>
+          </div>
+        </div>
+
+        <div class="flex justify-center gap-3 mb-6">
+          <input class="otp-input" maxlength="1" id="o1" oninput="otpNext(this,'o2')" onkeydown="otpBack(event,'')"/>
+          <input class="otp-input" maxlength="1" id="o2" oninput="otpNext(this,'o3')" onkeydown="otpBack(event,'o1')"/>
+          <input class="otp-input" maxlength="1" id="o3" oninput="otpNext(this,'o4')" onkeydown="otpBack(event,'o2')"/>
+          <input class="otp-input" maxlength="1" id="o4" oninput="otpNext(this,'')"   onkeydown="otpBack(event,'o3')"/>
+        </div>
+
+        <button id="verifyOtpBtn" class="glow-btn w-full py-3 rounded-xl font-bold text-sm mb-3">
+          ✅ Verify & Continue
+        </button>
+        <button id="resendBtn" onclick="resendOtp()" disabled
+          class="w-full py-2 text-xs text-gray-400 hover:text-white transition">
+          Resend Code (wait <span id="resendCountdown">60</span>s)
+        </button>
+        <p id="otpError"    class="text-red-400   text-xs mt-3 hidden text-center"></p>
+        <p id="otpSuccess"  class="text-green-400 text-xs mt-3 hidden text-center"></p>
+        <p id="attemptInfo" class="text-gray-500   text-xs mt-2 text-center"></p>
+        <button id="backToEmailBtn" class="text-gray-500 text-xs mt-3 hover:text-white transition w-full text-center">
+          ← Use a different email
+        </button>
+      </div>
+    </div>
+
+    <div class="mt-6 px-2">
+      <p class="text-gray-500 text-xs font-semibold mb-3 text-center">⚡ What you'll unlock</p>
+      <div class="grid grid-cols-2 gap-y-2 gap-x-6 text-xs text-gray-400 max-w-[280px] mx-auto">
+        <div class="flex items-center gap-2"><span class="text-green-400">✓</span> AI Code Reviews</div>
+        <div class="flex items-center gap-2"><span class="text-green-400">✓</span> Learning Paths</div>
+        <div class="flex items-center gap-2"><span class="text-green-400">✓</span> Interview Practice</div>
+        <div class="flex items-center gap-2"><span class="text-green-400">✓</span> Daily Challenges</div>
+      </div>
+    </div>
+
+    <a href="index.html" class="text-gray-500 text-xs mt-5 inline-block hover:text-white transition text-center w-full">
+      ← Back to Home
+    </a>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getAuth, signInWithCustomToken }
+      from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDLXktJRLog_LI7f_G_enoSECC4E2-oDzQ",
+      authDomain: "codeplus-ai-1120.firebaseapp.com",
+      projectId: "codeplus-ai-1120",
+      storageBucket: "codeplus-ai-1120.firebasestorage.app",
+      messagingSenderId: "683404345024",
+      appId: "1:683404345024:web:265b95d7f6833c670cb725",
+      measurementId: "G-KB7J9PF9SQ"
+    };
+
+    const app  = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    // ── AI Orb: drifts toward the cursor with lag, pulses on hover,
+    //    glows while typing, and has distinct success/error states ──
+    const orbWrap   = document.getElementById('orbWrap');
+    const orb       = document.getElementById('orbSvg');
+    const orbStatus = document.getElementById('orbStatus');
+    let orbTargetX = 0, orbTargetY = 0, orbX = 0, orbY = 0;
+
+    document.addEventListener('mousemove', (e) => {
+      const rect = orbWrap.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = e.clientX - cx;
+      const dy = e.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      const maxPull = 10;
+      const pull = Math.min(maxPull, dist / 14);
+      const angle = Math.atan2(dy, dx);
+      orbTargetX = Math.cos(angle) * pull;
+      orbTargetY = Math.sin(angle) * pull;
+    });
+
+    // Lagged easing toward the cursor target — this small delay is what
+    // makes the orb feel alive rather than mechanically cursor-locked.
+    (function animateOrb() {
+      orbX += (orbTargetX - orbX) * 0.08;
+      orbY += (orbTargetY - orbY) * 0.08;
+      orb.style.transform = `translate(${orbX}px, ${orbY}px)`;
+      requestAnimationFrame(animateOrb);
+    })();
+
+    function emitEnergyWave() {
+      const wave = document.createElement('div');
+      wave.className = 'energy-wave';
+      orbWrap.appendChild(wave);
+      setTimeout(() => wave.remove(), 800);
+    }
+
+    function emitSparks(count = 3) {
+      for (let i = 0; i < count; i++) {
+        const spark = document.createElement('div');
+        spark.className = 'spark';
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 18 + Math.random() * 14;
+        spark.style.setProperty('--sx', `${Math.cos(angle) * dist}px`);
+        spark.style.setProperty('--sy', `${Math.sin(angle) * dist}px`);
+        spark.style.left = '50%';
+        spark.style.top = '50%';
+        orbWrap.appendChild(spark);
+        setTimeout(() => spark.remove(), 500);
+      }
+    }
+
+    orbWrap.addEventListener('mouseenter', () => {
+      orb.style.filter = 'brightness(1.15)';
+      emitEnergyWave();
+      emitSparks(3);
+    });
+    orbWrap.addEventListener('mouseleave', () => orb.style.filter = 'none');
+
+    // Typewriter-style status text — clears, types out character by
+    // character, instead of an instant swap. Used for both the idle
+    // rotation and reaction states (typing/success/error).
+    let statusTypeTimer = null;
+    function setOrbStatus(text) {
+      clearInterval(statusTypeTimer);
+      orbStatus.textContent = '';
+      let i = 0;
+      statusTypeTimer = setInterval(() => {
+        orbStatus.textContent += text[i];
+        i++;
+        if (i >= text.length) clearInterval(statusTypeTimer);
+      }, 28);
+    }
+
+    // Ripple: emitted once, e.g. right after an OTP is sent — a quick
+    // expanding ring that reads as "the AI just did something."
+    function emitOrbRipple() {
+      const ring = document.createElement('div');
+      ring.className = 'orb-ripple';
+      orbWrap.appendChild(ring);
+      setTimeout(() => ring.remove(), 1000);
+      emitSparks(5);
+    }
+
+    // When an input is focused, the orb leans slightly toward it instead
+    // of following the cursor — like it's "looking" at what you're doing.
+    function orbLookAt(el) {
+      if (!el) return;
+      const wrapRect = orbWrap.getBoundingClientRect();
+      const elRect = el.getBoundingClientRect();
+      const dx = (elRect.left + elRect.width / 2) - (wrapRect.left + wrapRect.width / 2);
+      const dy = (elRect.top + elRect.height / 2) - (wrapRect.top + wrapRect.height / 2);
+      const dist = Math.hypot(dx, dy);
+      const angle = Math.atan2(dy, dx);
+      orbTargetX = Math.cos(angle) * Math.min(8, dist / 20);
+      orbTargetY = Math.sin(angle) * Math.min(8, dist / 20);
+    }
+    document.getElementById('loginEmail').addEventListener('focus', (e) => orbLookAt(e.target));
+
+    let typingTimeout = null;
+    function orbReactTyping() {
+      orb.classList.add('typing');
+      setOrbStatus('Listening…');
+      clearTimeout(typingTimeout);
+      typingTimeout = setTimeout(() => {
+        orb.classList.remove('typing');
+        setOrbStatus('AI is ready…');
+      }, 900);
+    }
+    function orbSuccess(text) {
+      orb.classList.remove('typing','error');
+      orb.classList.add('success');
+      setOrbStatus(text);
+      emitOrbRipple();
+    }
+    function orbError(text) {
+      orb.classList.remove('typing','success');
+      orb.classList.add('error');
+      setOrbStatus(text);
+      setTimeout(() => orb.classList.remove('error'), 450);
+    }
+    function orbReset() {
+      orb.classList.remove('typing','success','error');
+      setOrbStatus('AI is ready…');
+    }
+    document.getElementById('loginEmail').addEventListener('input', orbReactTyping);
+    ['o1','o2','o3','o4'].forEach(id => {
+      document.getElementById(id).addEventListener('input', orbReactTyping);
+      document.getElementById(id).addEventListener('focus', (e) => orbLookAt(e.target));
+    });
+
+    // Idle rotation for the orb's own status line — only advances when
+    // nothing else (typing/success/error) is currently controlling it.
+    const ORB_IDLE_MESSAGES = [
+      'AI is ready…',
+      'AI is thinking…',
+      'Ready to help you code.',
+      'Debugging made simple.',
+      'Building your workspace…',
+    ];
+    let orbIdleIndex = 0;
+    setInterval(() => {
+      if (!orb.classList.contains('typing') && !orb.classList.contains('success') && !orb.classList.contains('error')) {
+        orbIdleIndex = (orbIdleIndex + 1) % ORB_IDLE_MESSAGES.length;
+        setOrbStatus(ORB_IDLE_MESSAGES[orbIdleIndex]);
+      }
+    }, 4000);
+
+    // ── Time-based greeting, folded into the rotating message set ──
+    function timeGreeting() {
+      const h = new Date().getHours();
+      if (h < 12) return '☀️ Good morning — ready to build something?';
+      if (h < 18) return '🚀 Ready for today\u2019s coding session?';
+      return '🌙 Late-night coding? We\u2019ve got you.';
+    }
+    const ROTATING_MESSAGES = [
+      timeGreeting(),
+      '🚀 Build projects faster.',
+      '💡 Learn while you code.',
+      '🤖 Ask AI anything.',
+      '🔥 Fix bugs instantly.',
+      '🎯 Become interview ready.',
+    ];
+    let rotateIndex = 0;
+    const rotatingEl = document.getElementById('rotatingText');
+    function showRotatingMessage() {
+      rotatingEl.style.opacity = 0;
+      rotatingEl.style.transform = 'translateY(4px)';
+      setTimeout(() => {
+        rotatingEl.textContent = ROTATING_MESSAGES[rotateIndex];
+        rotatingEl.style.transition = 'opacity 0.4s ease, transform 0.4s ease';
+        rotatingEl.style.opacity = 1;
+        rotatingEl.style.transform = 'translateY(0)';
+        rotateIndex = (rotateIndex + 1) % ROTATING_MESSAGES.length;
+      }, 250);
+    }
+    showRotatingMessage();
+    setInterval(showRotatingMessage, 3000);
+
+    // ── Ambient particle field — sparse, slow, low-opacity ──
+    const particleField = document.getElementById('particleField');
+    function spawnParticle() {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      const startX = Math.random() * window.innerWidth;
+      const duration = 14 + Math.random() * 10;
+      const size = 2 + Math.random() * 2;
+      p.style.left = `${startX}px`;
+      p.style.bottom = '-10px';
+      p.style.width = `${size}px`;
+      p.style.height = `${size}px`;
+      p.style.animationDuration = `${duration}s`;
+      particleField.appendChild(p);
+      setTimeout(() => p.remove(), duration * 1000);
+    }
+    for (let i = 0; i < 20; i++) setTimeout(() => spawnParticle(), i * 250);
+    setInterval(spawnParticle, 600);
+
+    // Floating code symbols with simulated depth (parallax trick): one
+    // random "depth" value (0 = far, 1 = near) drives size, speed,
+    // opacity, and blur together, so near symbols read as closer
+    // (bigger, faster, sharper, more visible) and far ones recede
+    // (smaller, slower, blurrier, fainter) — rather than those traits
+    // varying independently, which would break the illusion of depth.
+    const CODE_SYMBOLS = ['{ }', '< >', '( )', ';', '=>'];
+    function spawnCodeSymbol() {
+      const s = document.createElement('div');
+      s.className = 'code-symbol';
+      s.textContent = CODE_SYMBOLS[Math.floor(Math.random() * CODE_SYMBOLS.length)];
+
+      const depth = Math.random();             // 0 = far, 1 = near
+      const fontSize = 11 + depth * 22;         // far: 11px → near: 33px
+      const duration  = 18 - depth * 8;         // far: 18s → near: 10s (medium speed)
+      const opacity   = 0.18 + depth * 0.35;    // far: faint → near: more visible
+      const blur      = (1 - depth) * 2.2;      // far: blurry → near: sharp
+
+      const startX = Math.random() * window.innerWidth;
+      const drift = (8 + depth * 30) * (Math.random() < 0.5 ? -1 : 1); // near sways more
+      s.style.left = `${startX}px`;
+      s.style.bottom = '-30px';
+      s.style.fontSize = `${fontSize}px`;
+      s.style.color = `rgba(167, 139, 250, ${opacity})`;
+      s.style.filter = `blur(${blur}px)`;
+      s.style.setProperty('--drift', `${drift}px`);
+      s.style.animationDuration = `${duration}s`;
+      particleField.appendChild(s);
+      setTimeout(() => s.remove(), duration * 1000);
+    }
+    for (let i = 0; i < 45; i++) setTimeout(() => spawnCodeSymbol(), i * 120);
+    setInterval(() => { spawnCodeSymbol(); spawnCodeSymbol(); spawnCodeSymbol(); }, 700);
+
+    // Cursor-triggered symbols: as the mouse moves, occasionally spawn a
+    // small code symbol right at the cursor that drifts briefly and
+    // fades — separate from the ambient bottom-to-top drift above, since
+    // this one starts at an arbitrary point on screen, not the bottom edge.
+    let lastCursorSpawn = 0;
+    const CURSOR_SPAWN_INTERVAL = 120; // ms between spawns, so fast mouse
+                                        // movement doesn't flood the page
+    document.addEventListener('mousemove', (e) => {
+      const now = Date.now();
+      if (now - lastCursorSpawn < CURSOR_SPAWN_INTERVAL) return;
+      lastCursorSpawn = now;
+      if (Math.random() > 0.55) return; // don't spawn on every eligible tick either
+
+      const s = document.createElement('div');
+      s.className = 'code-symbol cursor-symbol';
+      s.textContent = CODE_SYMBOLS[Math.floor(Math.random() * CODE_SYMBOLS.length)];
+      const driftX = (Math.random() - 0.5) * 50;
+      const driftY = -30 - Math.random() * 30;
+      s.style.left = `${e.clientX}px`;
+      s.style.top = `${e.clientY}px`;
+      s.style.fontSize = `${12 + Math.random() * 8}px`;
+      s.style.color = 'rgba(167, 139, 250, 0.35)';
+      s.style.setProperty('--cx', `${driftX}px`);
+      s.style.setProperty('--cy', `${driftY}px`);
+      particleField.appendChild(s);
+      setTimeout(() => s.remove(), 900);
+    });
+
+    const API  = "http://localhost:8000";
+
+    let timerInterval  = null;
+    let resendInterval = null;
+    let otpAttempts    = 0;
+    const MAX_ATTEMPTS = 5;
+    let currentEmail   = '';
+
+    function formatErrorDetail(detail, fallback) {
+      if (!detail) return fallback;
+      if (typeof detail === 'string') return detail;
+      if (Array.isArray(detail)) {
+        return detail.map(d => (d && d.msg) ? d.msg : JSON.stringify(d)).join(' · ') || fallback;
+      }
+      if (typeof detail === 'object') return detail.msg || JSON.stringify(detail);
+      return fallback;
+    }
+    function showError(id, msg) {
+      const el = document.getElementById(id);
+      el.textContent = msg; el.classList.remove('hidden');
+    }
+    function hideError(id) { document.getElementById(id).classList.add('hidden'); }
+    function setLoading(btnId, loading, label) {
+      const btn = document.getElementById(btnId);
+      btn.disabled = loading;
+      btn.innerHTML = loading ? `<span class="spinner"></span>${label}` : label;
+    }
+    function flashOtpBoxes(type) {
+      document.querySelectorAll('.otp-input').forEach(el => {
+        el.classList.remove('success','error');
+        el.classList.add(type);
+        setTimeout(() => el.classList.remove(type), 1500);
+      });
+    }
+    function saveAndRedirect(user) {
+      // No name was ever collected — use the part of the email before
+      // the @ as the display name shown on the dashboard.
+      const localPart = (user.email || '').split('@')[0];
+      localStorage.setItem('userName',  localPart || user.email);
+      localStorage.setItem('userPhoto', '');
+      window.location.href = 'dashboard.html';
+    }
+    function showStep(stepId) {
+      document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+      document.getElementById(stepId).classList.add('active');
+    }
+
+    // ── Step 1: send OTP for whatever email was typed — works for both
+    //    new and returning accounts, no branching needed here ──
+    document.getElementById('sendOtpBtn').addEventListener('click', async () => {
+      const email = document.getElementById('loginEmail').value.trim();
+      if (!email) { showError('emailError', 'We just need your email to continue.'); return; }
+      hideError('emailError');
+      setLoading('sendOtpBtn', true, 'Generating secure code…');
+
+      try {
+        const res = await fetch(`${API}/send-otp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showError('emailError', formatErrorDetail(data.detail, 'Failed to send code. Is the server running?'));
+          setLoading('sendOtpBtn', false, 'Verify');
+          orbError('Something went wrong');
+          return;
+        }
+
+        orbSuccess('Code sent! Check your inbox');
+        currentEmail = email;
+        document.getElementById('otpSentTo').textContent = `Code sent to ${email}`;
+        otpAttempts = 0;
+        document.getElementById('verifyOtpBtn').disabled = false;
+        ['o1','o2','o3','o4'].forEach(id => {
+          document.getElementById(id).value = '';
+          document.getElementById(id).classList.remove('success','error');
+        });
+        hideError('otpError');
+        showStep('otpStep');
+        startOtpTimer();
+        startResendCountdown();
+        document.getElementById('o1').focus();
+        setLoading('sendOtpBtn', false, 'Verify');
+      } catch (e) {
+        showError('emailError', 'Could not reach server. Is FastAPI running on port 8000?');
+        setLoading('sendOtpBtn', false, 'Verify');
+      }
+    });
+
+    document.getElementById('backToEmailBtn').addEventListener('click', () => {
+      clearInterval(timerInterval);
+      clearInterval(resendInterval);
+      orbReset();
+      showStep('emailStep');
+    });
+
+    // ── OTP 5-min countdown ──
+    function startOtpTimer() {
+      clearInterval(timerInterval);
+      let seconds = 300;
+      const ring  = document.getElementById('timerRing');
+      const label = document.getElementById('timerText');
+      ring.setAttribute('stroke', '#8b5cf6');
+      label.style.color = '';
+      timerInterval = setInterval(() => {
+        seconds--;
+        const m = Math.floor(seconds / 60);
+        const s = String(seconds % 60).padStart(2,'0');
+        label.textContent = `${m}:${s}`;
+        ring.style.strokeDashoffset = 88 - (88 * seconds / 300);
+        if (seconds <= 60) ring.setAttribute('stroke','#f59e0b');
+        if (seconds <= 0) {
+          clearInterval(timerInterval);
+          label.textContent = '0:00';
+          label.style.color = '#ef4444';
+          showError('otpError','⏰ Code expired. Please request a new one.');
+          document.getElementById('verifyOtpBtn').disabled = true;
+        }
+      }, 1000);
+    }
+
+    // ── Resend 60s cooldown ──
+    function startResendCountdown() {
+      clearInterval(resendInterval);
+      let secs = 60;
+      const btn = document.getElementById('resendBtn');
+      btn.disabled = true;
+      btn.innerHTML = `Resend Code (wait <span id="resendCountdown">${secs}</span>s)`;
+      resendInterval = setInterval(() => {
+        secs--;
+        const cd = document.getElementById('resendCountdown');
+        if (cd) cd.textContent = secs;
+        if (secs <= 0) {
+          clearInterval(resendInterval);
+          btn.disabled = false;
+          btn.textContent = '📧 Resend Code';
+        }
+      }, 1000);
+    }
+
+    // ── Verify OTP — backend logs in existing accounts or creates new
+    //    ones on the spot, either way returns a custom token ──
+    document.getElementById('verifyOtpBtn').addEventListener('click', async () => {
+      const otp = ['o1','o2','o3','o4'].map(id => document.getElementById(id).value).join('');
+      if (otp.length < 4) { showError('otpError','Please enter the full 4-digit code!'); return; }
+      if (otpAttempts >= MAX_ATTEMPTS) { showError('otpError','🚫 Too many attempts. Request a new code.'); return; }
+
+      setLoading('verifyOtpBtn', true, 'Verifying...');
+      hideError('otpError');
+
+      try {
+        const res = await fetch(`${API}/verify-otp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: currentEmail, otp })
+        });
+        const data = await res.json();
+
+        if (data.verified) {
+          flashOtpBoxes('success');
+          orbSuccess('Welcome aboard! 🎉');
+          clearInterval(timerInterval);
+          clearInterval(resendInterval);
+          document.getElementById('otpSuccess').textContent = '✅ Verified! Logging you in...';
+          document.getElementById('otpSuccess').classList.remove('hidden');
+          const r = await signInWithCustomToken(auth, data.token);
+          setTimeout(() => saveAndRedirect(r.user), 800);
+        } else {
+          otpAttempts++;
+          flashOtpBoxes('error');
+          orbError('That code didn\u2019t match');
+          const left = MAX_ATTEMPTS - otpAttempts;
+          const reason = data.reason === 'expired' ? '⏰ Code expired! Request a new one.'
+                       : data.reason === 'locked'  ? '🚫 Too many attempts. Request a new code.'
+                       : `❌ Wrong code! ${left} attempt${left !== 1 ? 's' : ''} left.`;
+          showError('otpError', reason);
+          document.getElementById('attemptInfo').textContent = `Attempt ${otpAttempts} of ${MAX_ATTEMPTS}`;
+          setLoading('verifyOtpBtn', false, '✅ Verify & Continue');
+          if (otpAttempts >= MAX_ATTEMPTS || data.reason === 'locked') {
+            document.getElementById('verifyOtpBtn').disabled = true;
+          }
+        }
+      } catch (e) {
+        showError('otpError', 'Could not reach server. Is FastAPI running on port 8000?');
+        setLoading('verifyOtpBtn', false, '✅ Verify & Continue');
+      }
+    });
+
+    // ── Resend OTP ──
+    window.resendOtp = async function() {
+      hideError('otpError');
+      otpAttempts = 0;
+      document.getElementById('verifyOtpBtn').disabled = false;
+      document.getElementById('attemptInfo').textContent = '';
+      ['o1','o2','o3','o4'].forEach(id => {
+        document.getElementById(id).value = '';
+        document.getElementById(id).classList.remove('success','error');
+      });
+      try {
+        const res = await fetch(`${API}/send-otp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: currentEmail })
+        });
+        const data = await res.json();
+        if (!res.ok) { showError('otpError', formatErrorDetail(data.detail, 'Failed to resend code.')); return; }
+        document.getElementById('otpSuccess').textContent = '📧 New code sent!';
+        document.getElementById('otpSuccess').classList.remove('hidden');
+        startOtpTimer();
+        startResendCountdown();
+        document.getElementById('o1').focus();
+      } catch (e) { showError('otpError', 'Failed to resend code.'); }
+    };
+
+    window.otpNext = function(cur, nextId) {
+      if (cur.value && nextId) document.getElementById(nextId)?.focus();
+    };
+    window.otpBack = function(e, prevId) {
+      if (e.key === 'Backspace' && !e.target.value && prevId) document.getElementById(prevId)?.focus();
+    };
+  </script>
+</body>
+</html>
