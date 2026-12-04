@@ -255,62 +255,13 @@
     </div>
 
     <div class="glass-card p-8 shadow-2xl">
-
-      <!-- STEP 1: Email only — works for everyone, new or returning -->
-      <div class="step active" id="emailStep">
-        <h2 class="text-xl font-bold text-center mb-1">Welcome, Coder 👨‍💻</h2>
-        <p class="text-gray-400 text-xs text-center mb-6"> New here? We'll set up your account automatically.</p>
-        <div class="space-y-3">
-          <input id="loginEmail" type="email" placeholder="Email address" class="input-field"/>
-          <button id="sendOtpBtn" class="glow-btn w-full py-3 rounded-xl font-bold text-sm">Verify<span class="btn-arrow">→</span></button>
-          <div class="flex items-center gap-3 my-4"><div class="h-px flex-1 bg-white/10"></div><span class="text-gray-400 text-xs">or</span><div class="h-px flex-1 bg-white/10"></div></div>
-          <button id="googleSignInBtn" type="button" class="w-full py-3 rounded-xl font-semibold text-sm bg-white text-gray-900 hover:bg-gray-100 transition flex items-center justify-center gap-3"><span class="font-bold text-lg text-blue-600">G</span> Continue with Google</button>
-        </div>
-        <p id="emailError" class="text-red-400 text-xs mt-3 hidden"></p>
-        <p class="text-gray-500 text-[11px] text-center mt-5">
-          🔒 Secure sign-in · No password required · Free forever
-        </p>
-      </div>
-
-      <!-- STEP 2: OTP -->
-      <div class="step" id="otpStep">
-        <div class="text-center mb-6">
-          <div class="text-4xl mb-3">📧</div>
-          <h3 class="font-bold text-lg mb-1">Check your email!</h3>
-          <p class="text-gray-400 text-xs" id="otpSentTo">We sent a 4-digit code to your email</p>
-          <div class="flex flex-col items-center mt-4">
-            <svg width="56" height="56" viewBox="0 0 32 32">
-              <circle cx="16" cy="16" r="14" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="2"/>
-              <circle cx="16" cy="16" r="14" fill="none" stroke="#8b5cf6" stroke-width="2"
-                id="timerRing" style="transform:rotate(-90deg);transform-origin:center"
-                stroke-dasharray="88" stroke-dashoffset="0" stroke-linecap="round"/>
-            </svg>
-            <span id="timerText" class="text-purple-400 font-bold font-mono text-sm -mt-10 z-10 relative">5:00</span>
-            <p class="text-gray-500 text-xs mt-2">Code expires in</p>
-          </div>
-        </div>
-
-        <div class="flex justify-center gap-3 mb-6">
-          <input class="otp-input" maxlength="1" id="o1" oninput="otpNext(this,'o2')" onkeydown="otpBack(event,'')"/>
-          <input class="otp-input" maxlength="1" id="o2" oninput="otpNext(this,'o3')" onkeydown="otpBack(event,'o1')"/>
-          <input class="otp-input" maxlength="1" id="o3" oninput="otpNext(this,'o4')" onkeydown="otpBack(event,'o2')"/>
-          <input class="otp-input" maxlength="1" id="o4" oninput="otpNext(this,'')"   onkeydown="otpBack(event,'o3')"/>
-        </div>
-
-        <button id="verifyOtpBtn" class="glow-btn w-full py-3 rounded-xl font-bold text-sm mb-3">
-          ✅ Verify & Continue
-        </button>
-        <button id="resendBtn" onclick="resendOtp()" disabled
-          class="w-full py-2 text-xs text-gray-400 hover:text-white transition">
-          Resend Code (wait <span id="resendCountdown">60</span>s)
-        </button>
-        <p id="otpError"    class="text-red-400   text-xs mt-3 hidden text-center"></p>
-        <p id="otpSuccess"  class="text-green-400 text-xs mt-3 hidden text-center"></p>
-        <p id="attemptInfo" class="text-gray-500   text-xs mt-2 text-center"></p>
-        <button id="backToEmailBtn" class="text-gray-500 text-xs mt-3 hover:text-white transition w-full text-center">
-          ← Use a different email
-        </button>
-      </div>
+      <h2 class="text-xl font-bold text-center mb-2">Welcome, Coder 👨‍💻</h2>
+      <p class="text-gray-400 text-xs text-center mb-6">Sign in securely to explore CodePulse AI.</p>
+      <button id="googleSignInBtn" type="button" class="w-full py-3 rounded-xl font-semibold text-sm bg-white text-gray-900 hover:bg-gray-100 transition flex items-center justify-center gap-3 disabled:opacity-60">
+        <span class="font-bold text-lg text-blue-600">G</span> Continue with Google
+      </button>
+      <p id="emailError" role="alert" class="text-red-400 text-xs mt-3 hidden text-center"></p>
+      <p class="text-gray-500 text-[11px] text-center mt-5">🔒 Secure Google sign-in · Free forever</p>
     </div>
 
     <div class="mt-6 px-2">
@@ -330,7 +281,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-    import { getAuth, signInWithCustomToken, GoogleAuthProvider, signInWithPopup }
+    import { getAuth, GoogleAuthProvider, signInWithPopup }
       from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
     const firebaseConfig = {
@@ -346,12 +297,12 @@
     const app  = initializeApp(firebaseConfig);
     const auth = getAuth(app);
 
-    // Google login uses Firebase directly; existing email OTP remains unchanged.
+    // Google sign-in through Firebase Authentication.
     document.getElementById('googleSignInBtn').addEventListener('click', async () => {
       const btn = document.getElementById('googleSignInBtn');
       btn.disabled = true;
       btn.textContent = 'Signing in with Google…';
-      hideError('emailError');
+      document.getElementById('emailError').classList.add('hidden');
       try {
         const provider = new GoogleAuthProvider();
         const result = await signInWithPopup(auth, provider);
@@ -468,7 +419,7 @@
       orbTargetX = Math.cos(angle) * Math.min(8, dist / 20);
       orbTargetY = Math.sin(angle) * Math.min(8, dist / 20);
     }
-    document.getElementById('loginEmail').addEventListener('focus', (e) => orbLookAt(e.target));
+
 
     let typingTimeout = null;
     function orbReactTyping() {
@@ -496,11 +447,7 @@
       orb.classList.remove('typing','success','error');
       setOrbStatus('AI is ready…');
     }
-    document.getElementById('loginEmail').addEventListener('input', orbReactTyping);
-    ['o1','o2','o3','o4'].forEach(id => {
-      document.getElementById(id).addEventListener('input', orbReactTyping);
-      document.getElementById(id).addEventListener('focus', (e) => orbLookAt(e.target));
-    });
+
 
     // Idle rotation for the orb's own status line — only advances when
     // nothing else (typing/success/error) is currently controlling it.
@@ -630,227 +577,12 @@
       setTimeout(() => s.remove(), 900);
     });
 
-    const API  = "https://codepulse-ai-t4uc.onrender.com";
-
-    let timerInterval  = null;
-    let resendInterval = null;
-    let otpAttempts    = 0;
-    const MAX_ATTEMPTS = 5;
-    let currentEmail   = '';
-
-    function formatErrorDetail(detail, fallback) {
-      if (!detail) return fallback;
-      if (typeof detail === 'string') return detail;
-      if (Array.isArray(detail)) {
-        return detail.map(d => (d && d.msg) ? d.msg : JSON.stringify(d)).join(' · ') || fallback;
-      }
-      if (typeof detail === 'object') return detail.msg || JSON.stringify(detail);
-      return fallback;
-    }
     function showError(id, msg) {
       const el = document.getElementById(id);
-      el.textContent = msg; el.classList.remove('hidden');
-    }
-    function hideError(id) { document.getElementById(id).classList.add('hidden'); }
-    function setLoading(btnId, loading, label) {
-      const btn = document.getElementById(btnId);
-      btn.disabled = loading;
-      btn.innerHTML = loading ? `<span class="spinner"></span>${label}` : label;
-    }
-    function flashOtpBoxes(type) {
-      document.querySelectorAll('.otp-input').forEach(el => {
-        el.classList.remove('success','error');
-        el.classList.add(type);
-        setTimeout(() => el.classList.remove(type), 1500);
-      });
-    }
-    function saveAndRedirect(user) {
-      // No name was ever collected — use the part of the email before
-      // the @ as the display name shown on the dashboard.
-      const localPart = (user.email || '').split('@')[0];
-      localStorage.setItem('userName',  localPart || user.email);
-      localStorage.setItem('userPhoto', '');
-      window.location.href = 'dashboard.html';
-    }
-    function showStep(stepId) {
-      document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
-      document.getElementById(stepId).classList.add('active');
+      el.textContent = msg;
+      el.classList.remove('hidden');
     }
 
-    // ── Step 1: send OTP for whatever email was typed — works for both
-    //    new and returning accounts, no branching needed here ──
-    document.getElementById('sendOtpBtn').addEventListener('click', async () => {
-      const email = document.getElementById('loginEmail').value.trim();
-      if (!email) { showError('emailError', 'We just need your email to continue.'); return; }
-      hideError('emailError');
-      setLoading('sendOtpBtn', true, 'Generating secure code…');
-
-      try {
-        const res = await fetch(`${API}/send-otp`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showError('emailError', formatErrorDetail(data.detail, 'Failed to send code. Is the server running?'));
-          setLoading('sendOtpBtn', false, 'Verify');
-          orbError('Something went wrong');
-          return;
-        }
-
-        orbSuccess('Code sent! Check your inbox');
-        currentEmail = email;
-        document.getElementById('otpSentTo').textContent = `Code sent to ${email}`;
-        otpAttempts = 0;
-        document.getElementById('verifyOtpBtn').disabled = false;
-        ['o1','o2','o3','o4'].forEach(id => {
-          document.getElementById(id).value = '';
-          document.getElementById(id).classList.remove('success','error');
-        });
-        hideError('otpError');
-        showStep('otpStep');
-        startOtpTimer();
-        startResendCountdown();
-        document.getElementById('o1').focus();
-        setLoading('sendOtpBtn', false, 'Verify');
-      } catch (e) {
-        showError('emailError', 'Could not reach the CodePulse AI server. Please try again shortly.');
-        setLoading('sendOtpBtn', false, 'Verify');
-      }
-    });
-
-    document.getElementById('backToEmailBtn').addEventListener('click', () => {
-      clearInterval(timerInterval);
-      clearInterval(resendInterval);
-      orbReset();
-      showStep('emailStep');
-    });
-
-    // ── OTP 5-min countdown ──
-    function startOtpTimer() {
-      clearInterval(timerInterval);
-      let seconds = 300;
-      const ring  = document.getElementById('timerRing');
-      const label = document.getElementById('timerText');
-      ring.setAttribute('stroke', '#8b5cf6');
-      label.style.color = '';
-      timerInterval = setInterval(() => {
-        seconds--;
-        const m = Math.floor(seconds / 60);
-        const s = String(seconds % 60).padStart(2,'0');
-        label.textContent = `${m}:${s}`;
-        ring.style.strokeDashoffset = 88 - (88 * seconds / 300);
-        if (seconds <= 60) ring.setAttribute('stroke','#f59e0b');
-        if (seconds <= 0) {
-          clearInterval(timerInterval);
-          label.textContent = '0:00';
-          label.style.color = '#ef4444';
-          showError('otpError','⏰ Code expired. Please request a new one.');
-          document.getElementById('verifyOtpBtn').disabled = true;
-        }
-      }, 1000);
-    }
-
-    // ── Resend 60s cooldown ──
-    function startResendCountdown() {
-      clearInterval(resendInterval);
-      let secs = 60;
-      const btn = document.getElementById('resendBtn');
-      btn.disabled = true;
-      btn.innerHTML = `Resend Code (wait <span id="resendCountdown">${secs}</span>s)`;
-      resendInterval = setInterval(() => {
-        secs--;
-        const cd = document.getElementById('resendCountdown');
-        if (cd) cd.textContent = secs;
-        if (secs <= 0) {
-          clearInterval(resendInterval);
-          btn.disabled = false;
-          btn.textContent = '📧 Resend Code';
-        }
-      }, 1000);
-    }
-
-    // ── Verify OTP — backend logs in existing accounts or creates new
-    //    ones on the spot, either way returns a custom token ──
-    document.getElementById('verifyOtpBtn').addEventListener('click', async () => {
-      const otp = ['o1','o2','o3','o4'].map(id => document.getElementById(id).value).join('');
-      if (otp.length < 4) { showError('otpError','Please enter the full 4-digit code!'); return; }
-      if (otpAttempts >= MAX_ATTEMPTS) { showError('otpError','🚫 Too many attempts. Request a new code.'); return; }
-
-      setLoading('verifyOtpBtn', true, 'Verifying...');
-      hideError('otpError');
-
-      try {
-        const res = await fetch(`${API}/verify-otp`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: currentEmail, otp })
-        });
-        const data = await res.json();
-
-        if (data.verified) {
-          flashOtpBoxes('success');
-          orbSuccess('Welcome aboard! 🎉');
-          clearInterval(timerInterval);
-          clearInterval(resendInterval);
-          document.getElementById('otpSuccess').textContent = '✅ Verified! Logging you in...';
-          document.getElementById('otpSuccess').classList.remove('hidden');
-          const r = await signInWithCustomToken(auth, data.token);
-          setTimeout(() => saveAndRedirect(r.user), 800);
-        } else {
-          otpAttempts++;
-          flashOtpBoxes('error');
-          orbError('That code didn\u2019t match');
-          const left = MAX_ATTEMPTS - otpAttempts;
-          const reason = data.reason === 'expired' ? '⏰ Code expired! Request a new one.'
-                       : data.reason === 'locked'  ? '🚫 Too many attempts. Request a new code.'
-                       : `❌ Wrong code! ${left} attempt${left !== 1 ? 's' : ''} left.`;
-          showError('otpError', reason);
-          document.getElementById('attemptInfo').textContent = `Attempt ${otpAttempts} of ${MAX_ATTEMPTS}`;
-          setLoading('verifyOtpBtn', false, '✅ Verify & Continue');
-          if (otpAttempts >= MAX_ATTEMPTS || data.reason === 'locked') {
-            document.getElementById('verifyOtpBtn').disabled = true;
-          }
-        }
-      } catch (e) {
-        showError('otpError', 'Could not reach the CodePulse AI server. Please try again shortly.');
-        setLoading('verifyOtpBtn', false, '✅ Verify & Continue');
-      }
-    });
-
-    // ── Resend OTP ──
-    window.resendOtp = async function() {
-      hideError('otpError');
-      otpAttempts = 0;
-      document.getElementById('verifyOtpBtn').disabled = false;
-      document.getElementById('attemptInfo').textContent = '';
-      ['o1','o2','o3','o4'].forEach(id => {
-        document.getElementById(id).value = '';
-        document.getElementById(id).classList.remove('success','error');
-      });
-      try {
-        const res = await fetch(`${API}/send-otp`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: currentEmail })
-        });
-        const data = await res.json();
-        if (!res.ok) { showError('otpError', formatErrorDetail(data.detail, 'Failed to resend code.')); return; }
-        document.getElementById('otpSuccess').textContent = '📧 New code sent!';
-        document.getElementById('otpSuccess').classList.remove('hidden');
-        startOtpTimer();
-        startResendCountdown();
-        document.getElementById('o1').focus();
-      } catch (e) { showError('otpError', 'Failed to resend code.'); }
-    };
-
-    window.otpNext = function(cur, nextId) {
-      if (cur.value && nextId) document.getElementById(nextId)?.focus();
-    };
-    window.otpBack = function(e, prevId) {
-      if (e.key === 'Backspace' && !e.target.value && prevId) document.getElementById(prevId)?.focus();
-    };
   </script>
 </body>
 </html>

@@ -1,11 +1,9 @@
 from datetime import datetime, timedelta
-import os, random, json, re, time, html
-from urllib.request import Request as URLRequest, urlopen
-from urllib.error import HTTPError, URLError
+import os, json, re, time
 
 from fastapi import FastAPI, HTTPException, Depends, Header, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel
 from dotenv import load_dotenv
 
 import firebase_admin
@@ -20,7 +18,7 @@ load_dotenv()
 app = FastAPI(title="CodePulse AI Backend")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],       # tighten this to your real frontend URL before deploying
+    allow_origins=["https://codepulse-ai-frontend.vercel.app", "http://localhost:5501", "http://127.0.0.1:5501"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -506,133 +504,6 @@ Keep it brief — this is a free preview.
 Code:
 {req.code}"""
     return call_gemini_json(prompt)
-
-# ══════════════════════════════════════════
-#  EMAIL OTP  (/send-otp, /verify-otp)
-# ══════════════════════════════════════════
-
-otp_store = {}
-MAX_OTP_ATTEMPTS = 5
-
-def cleanup_otp_store():
-    """Removes OTP records that have already expired and were never verified.
-    Without this, anyone who requests an OTP and abandons the signup (very
-    common) leaves a permanent entry sitting in memory."""
-    now = datetime.utcnow()
-    expired_emails = [email for email, rec in otp_store.items() if now > rec["expires_at"]]
-    for email in expired_emails:
-        del otp_store[email]
-
-RESEND_API_KEY = os.getenv("RESEND_API_KEY")
-# Resend's testing sender only delivers to your verified account email.
-# For public sign-ups, verify a domain in Resend and set RESEND_FROM_EMAIL.
-RESEND_FROM_EMAIL = os.getenv("RESEND_FROM_EMAIL", "CodePulse AI <onboarding@resend.dev>")
-
-class OTPRequest(BaseModel):
-    email: EmailStr
-    name: str = ""  # frontend no longer collects a name — falls back to the email's local part below
-
-class OTPVerify(BaseModel):
-    email: EmailStr
-    otp: str
-
-@app.post("/send-otp")
-def send_otp(req: OTPRequest):
-    display_name = req.name.strip() or req.email.split("@")[0]
-    # One unified flow now: every email gets an OTP, whether it's a brand
-    # new signup or a returning user logging back in. /verify-otp below
-    # figures out which case it is and does the right thing.
-    cleanup_otp_store()
-    otp = str(random.randint(1000, 9999))
-    otp_store[req.email] = {
-        "otp": otp,
-        "expires_at": datetime.utcnow() + timedelta(minutes=5),
-        "name": display_name,
-        "attempts": 0,
-    }
-    if not RESEND_API_KEY:
-        otp_store.pop(req.email, None)
-        raise HTTPException(status_code=500, detail="Email service is not configured")
-
-    safe_name = html.escape(display_name)
-    email_html = f"""
-        <div style="font-family:Inter,sans-serif;background:#07070f;padding:40px;border-radius:16px;max-width:480px;margin:0 auto">
-          <h2 style="color:#a78bfa;text-align:center">⚡ CodePulse AI</h2>
-          <p style="color:#e2e0f0">Hey {safe_name}! 👋 Your verification code is:</p>
-          <div style="background:rgba(139,92,246,0.15);border:1px solid rgba(139,92,246,0.3);
-                      border-radius:12px;padding:24px;text-align:center;margin:20px 0">
-            <div style="font-family:monospace;font-size:40px;font-weight:900;color:#a78bfa;letter-spacing:12px">{otp}</div>
-          </div>
-          <p style="color:#6b7280;font-size:12px;text-align:center">
-            ⏰ Expires in 5 minutes · 🔒 Never share this code
-          </p>
-        </div>"""
-    payload = json.dumps({
-        "from": RESEND_FROM_EMAIL,
-        "to": [str(req.email)],
-        "subject": "🔐 Your CodePulse AI Verification Code",
-        "html": email_html,
-    }).encode("utf-8")
-    request = URLRequest(
-        "https://api.resend.com/emails",
-        data=payload,
-        headers={
-            "Authorization": f"Bearer {RESEND_API_KEY}",
-            "Content-Type": "application/json",
-            "User-Agent": "codepulse-ai/1.0",
-        },
-        method="POST",
-    )
-    try:
-        with urlopen(request, timeout=20) as response:
-            if response.status not in (200, 201, 202):
-                raise RuntimeError(f"Email provider returned status {response.status}")
-    except HTTPError as e:
-        otp_store.pop(req.email, None)
-        # Never expose provider credentials or detailed infrastructure errors.
-        print(f"[resend] HTTP error {e.code}: {e.read().decode('utf-8', errors='replace')}")
-        raise HTTPException(status_code=502, detail="Could not send verification email. Check sender and recipient configuration.")
-    except (URLError, TimeoutError, RuntimeError) as e:
-        otp_store.pop(req.email, None)
-        print(f"[resend] delivery failed: {e}")
-        raise HTTPException(status_code=502, detail="Email service temporarily unavailable. Please try again.")
-    return {"message": "OTP sent"}
-
-@app.post("/verify-otp")
-def verify_otp(req: OTPVerify):
-    cleanup_otp_store()
-    record = otp_store.get(req.email)
-    if not record:
-        return {"verified": False}
-
-    if datetime.utcnow() > record["expires_at"]:
-        del otp_store[req.email]
-        return {"verified": False, "reason": "expired"}
-
-    if record["attempts"] >= MAX_OTP_ATTEMPTS:
-        del otp_store[req.email]
-        return {"verified": False, "reason": "locked"}
-
-    if req.otp != record["otp"]:
-        record["attempts"] += 1
-        return {"verified": False, "reason": "wrong"}
-
-    name = record["name"]
-    del otp_store[req.email]
-
-    # OTP confirmed — get the existing account if this email already has
-    # one (returning user), or create it on the spot if not (new signup).
-    # Either way we mint a custom token so the frontend can sign in with
-    # signInWithCustomToken(), no password ever involved.
-    try:
-        try:
-            user = firebase_auth.get_user_by_email(req.email)
-        except firebase_auth.UserNotFoundError:
-            user = firebase_auth.create_user(email=req.email, display_name=name)
-        custom_token = firebase_auth.create_custom_token(user.uid)
-        return {"verified": True, "token": custom_token.decode("utf-8")}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Could not sign in: {str(e)}")
 
 # ── Health check ──
 @app.get("/")
