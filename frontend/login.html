@@ -603,7 +603,7 @@
       setTimeout(() => s.remove(), 900);
     });
 
-    const API  = "http://localhost:8000";
+    const API  = "https://codepulse-ai-t4uc.onrender.com";
 
     let timerInterval  = null;
     let resendInterval = null;
@@ -688,7 +688,7 @@
         document.getElementById('o1').focus();
         setLoading('sendOtpBtn', false, 'Verify');
       } catch (e) {
-        showError('emailError', 'Could not reach server. Is FastAPI running on port 8000?');
+        showError('emailError', 'Could not reach the CodePulse AI server. Please try again shortly.');
         setLoading('sendOtpBtn', false, 'Verify');
       }
     });
@@ -787,7 +787,7 @@
           }
         }
       } catch (e) {
-        showError('otpError', 'Could not reach server. Is FastAPI running on port 8000?');
+        showError('otpError', 'Could not reach the CodePulse AI server. Please try again shortly.');
         setLoading('verifyOtpBtn', false, '✅ Verify & Continue');
       }
     });

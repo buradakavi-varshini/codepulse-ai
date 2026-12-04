@@ -471,9 +471,8 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
 
-    // Use your Render backend URL here after deployment
-    // For local testing use: http://localhost:8000
-    const API = "http://localhost:8000";
+    // Production API hosted on Render
+    const API = "https://codepulse-ai-t4uc.onrender.com";
 
     let currentUser = null;
 
