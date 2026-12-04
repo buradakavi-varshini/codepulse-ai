@@ -26,7 +26,21 @@ app.add_middleware(
 )
 
 # ── Firebase Admin SDK (verifies the login token sent from the frontend) ──
-cred = credentials.Certificate("serviceAccountKey.json")
+firebase_private_key = os.getenv("FIREBASE_PRIVATE_KEY")
+firebase_client_email = os.getenv("FIREBASE_CLIENT_EMAIL")
+firebase_project_id = os.getenv("FIREBASE_PROJECT_ID")
+
+if firebase_private_key and firebase_client_email and firebase_project_id:
+    cred = credentials.Certificate({
+        "type": "service_account",
+        "project_id": firebase_project_id,
+        "private_key": firebase_private_key.replace("\\n", "\n"),
+        "client_email": firebase_client_email,
+        "token_uri": "https://oauth2.googleapis.com/token",
+    })
+else:
+    cred = credentials.Certificate("serviceAccountKey.json")
+
 firebase_admin.initialize_app(cred)
 
 # ── Firestore (stores per-user activity history for Progress Tracking) ──
