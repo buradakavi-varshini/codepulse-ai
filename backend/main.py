@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
-import os, random, smtplib, json, re, time
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
+import os, random, json, re, time, html
+from urllib.request import Request as URLRequest, urlopen
+from urllib.error import HTTPError, URLError
 
 from fastapi import FastAPI, HTTPException, Depends, Header, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -523,10 +523,10 @@ def cleanup_otp_store():
     for email in expired_emails:
         del otp_store[email]
 
-SMTP_HOST     = os.getenv("SMTP_HOST", "smtp.gmail.com")
-SMTP_PORT     = int(os.getenv("SMTP_PORT", 587))
-SMTP_USER     = os.getenv("SMTP_USER")
-SMTP_PASSWORD = os.getenv("SMTP_PASSWORD")
+RESEND_API_KEY = os.getenv("RESEND_API_KEY")
+# Resend's testing sender only delivers to your verified account email.
+# For public sign-ups, verify a domain in Resend and set RESEND_FROM_EMAIL.
+RESEND_FROM_EMAIL = os.getenv("RESEND_FROM_EMAIL", "CodePulse AI <onboarding@resend.dev>")
 
 class OTPRequest(BaseModel):
     email: EmailStr
@@ -550,15 +550,15 @@ def send_otp(req: OTPRequest):
         "name": display_name,
         "attempts": 0,
     }
-    try:
-        msg = MIMEMultipart("alternative")
-        msg["Subject"] = "🔐 Your CodePulse AI Verification Code"
-        msg["From"]    = SMTP_USER
-        msg["To"]      = req.email
-        html = f"""
+    if not RESEND_API_KEY:
+        otp_store.pop(req.email, None)
+        raise HTTPException(status_code=500, detail="Email service is not configured")
+
+    safe_name = html.escape(display_name)
+    email_html = f"""
         <div style="font-family:Inter,sans-serif;background:#07070f;padding:40px;border-radius:16px;max-width:480px;margin:0 auto">
           <h2 style="color:#a78bfa;text-align:center">⚡ CodePulse AI</h2>
-          <p style="color:#e2e0f0">Hey {display_name}! 👋 Your verification code is:</p>
+          <p style="color:#e2e0f0">Hey {safe_name}! 👋 Your verification code is:</p>
           <div style="background:rgba(139,92,246,0.15);border:1px solid rgba(139,92,246,0.3);
                       border-radius:12px;padding:24px;text-align:center;margin:20px 0">
             <div style="font-family:monospace;font-size:40px;font-weight:900;color:#a78bfa;letter-spacing:12px">{otp}</div>
@@ -567,13 +567,34 @@ def send_otp(req: OTPRequest):
             ⏰ Expires in 5 minutes · 🔒 Never share this code
           </p>
         </div>"""
-        msg.attach(MIMEText(html, "html"))
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as server:
-            server.starttls()
-            server.login(SMTP_USER, SMTP_PASSWORD)
-            server.sendmail(SMTP_USER, req.email, msg.as_string())
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Email failed: {str(e)}")
+    payload = json.dumps({
+        "from": RESEND_FROM_EMAIL,
+        "to": [str(req.email)],
+        "subject": "🔐 Your CodePulse AI Verification Code",
+        "html": email_html,
+    }).encode("utf-8")
+    request = URLRequest(
+        "https://api.resend.com/emails",
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {RESEND_API_KEY}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=20) as response:
+            if response.status not in (200, 201, 202):
+                raise RuntimeError(f"Email provider returned status {response.status}")
+    except HTTPError as e:
+        otp_store.pop(req.email, None)
+        # Never expose provider credentials or detailed infrastructure errors.
+        print(f"[resend] HTTP error {e.code}: {e.read().decode('utf-8', errors='replace')}")
+        raise HTTPException(status_code=502, detail="Could not send verification email. Check sender and recipient configuration.")
+    except (URLError, TimeoutError, RuntimeError) as e:
+        otp_store.pop(req.email, None)
+        print(f"[resend] delivery failed: {e}")
+        raise HTTPException(status_code=502, detail="Email service temporarily unavailable. Please try again.")
     return {"message": "OTP sent"}
 
 @app.post("/verify-otp")
