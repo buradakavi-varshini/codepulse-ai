@@ -263,6 +263,8 @@
         <div class="space-y-3">
           <input id="loginEmail" type="email" placeholder="Email address" class="input-field"/>
           <button id="sendOtpBtn" class="glow-btn w-full py-3 rounded-xl font-bold text-sm">Verify<span class="btn-arrow">→</span></button>
+          <div class="flex items-center gap-3 my-4"><div class="h-px flex-1 bg-white/10"></div><span class="text-gray-400 text-xs">or</span><div class="h-px flex-1 bg-white/10"></div></div>
+          <button id="googleSignInBtn" type="button" class="w-full py-3 rounded-xl font-semibold text-sm bg-white text-gray-900 hover:bg-gray-100 transition flex items-center justify-center gap-3"><span class="font-bold text-lg text-blue-600">G</span> Continue with Google</button>
         </div>
         <p id="emailError" class="text-red-400 text-xs mt-3 hidden"></p>
         <p class="text-gray-500 text-[11px] text-center mt-5">
@@ -328,7 +330,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-    import { getAuth, signInWithCustomToken }
+    import { getAuth, signInWithCustomToken, GoogleAuthProvider, signInWithPopup }
       from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
     const firebaseConfig = {
@@ -343,6 +345,31 @@
 
     const app  = initializeApp(firebaseConfig);
     const auth = getAuth(app);
+
+    // Google login uses Firebase directly; existing email OTP remains unchanged.
+    document.getElementById('googleSignInBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('googleSignInBtn');
+      btn.disabled = true;
+      btn.textContent = 'Signing in with Google…';
+      hideError('emailError');
+      try {
+        const provider = new GoogleAuthProvider();
+        const result = await signInWithPopup(auth, provider);
+        const user = result.user;
+        // Existing dashboard expects a display name and photo in localStorage.
+        localStorage.setItem('userName', user.displayName || (user.email || '').split('@')[0]);
+        localStorage.setItem('userPhoto', user.photoURL || '');
+        window.location.href = 'dashboard.html';
+      } catch (error) {
+        if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/cancelled-popup-request') {
+          showError('emailError', error.code === 'auth/unauthorized-domain'
+            ? 'This website is not authorized in Firebase Authentication.'
+            : `Google sign-in failed: ${error.message || 'Please try again.'}`);
+        }
+        btn.disabled = false;
+        btn.innerHTML = '<span class="font-bold text-lg text-blue-600">G</span> Continue with Google';
+      }
+    });
 
     // ── AI Orb: drifts toward the cursor with lag, pulses on hover,
     //    glows while typing, and has distinct success/error states ──
