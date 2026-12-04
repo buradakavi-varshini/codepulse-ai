@@ -579,6 +579,7 @@ def send_otp(req: OTPRequest):
         headers={
             "Authorization": f"Bearer {RESEND_API_KEY}",
             "Content-Type": "application/json",
+            "User-Agent": "codepulse-ai/1.0",
         },
         method="POST",
     )
